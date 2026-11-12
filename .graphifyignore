@@ -1,0 +1,66 @@
+# Exclusiones de Graphify (sintaxis gitignore). Se SUMAN a las de .gitignore.
+# Objetivo: que ningún secreto ni archivo pesado/generado entre al grafo.
+
+# --- Secretos (credenciales de Factus, JWT_SECRET, PIN_PEPPER) ---
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# --- Entornos y dependencias ---
+.venv/
+venv/
+node_modules/
+**/node_modules/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- Builds y artefactos ---
+dist/
+build/
+.next/
+pos/src-tauri/target/
+pos/src-tauri/gen/
+pos/test-results/
+pos/playwright-report/
+
+# --- Archivos subidos / generados en ejecución (pueden contener datos reales) ---
+media/
+**/media/
+backend/.e2e-media/
+pos/e2e/capturas/
+pos/e2e/.estado*.json
+*.pdf
+*.xml
+*.xlsx
+*.dump
+*.sql.gz
+backups/
+
+# --- Lockfiles y contratos autogenerados (ruido, sin valor estructural) ---
+uv.lock
+package-lock.json
+Cargo.lock
+pos/openapi.json
+pos/src/api/schema.d.ts
+
+# --- Salida del propio Graphify ---
+graphify-out/
+
+# --- Skill instalada de Graphify y recursos binarios (ruido) ---
+.claude/skills/
+pos/src-tauri/icons/
+pos/public/
+*.png
+*.jpg
+*.jpeg
+*.svg
+*.ico
+*.icns
