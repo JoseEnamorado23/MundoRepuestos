@@ -1,10 +1,10 @@
 // Cierre de turno con conteo ciego: primero se declara lo contado (efectivo con contador de billetes y monedas
 // opcional; otros medios como total declarado) y SOLO después se muestra esperado vs contado y la diferencia.
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { cerrarTurno, type InformeCierre } from '@/api/pos'
+import { cerrarTurno, mediosUsados, type InformeCierre } from '@/api/pos'
 import { Aviso, Button, Campo, Input, Modal } from '@/components/ui'
 import { imprimirTirilla } from '@/features/imprimir'
 import { construirTirillaCierre } from '@/hardware/tirillasCaja'
@@ -34,8 +34,15 @@ export function CierreTurno() {
   const [informe, setInforme] = useState<InformeCierre | null>(null)
   const [msgImp, setMsgImp] = useState<string | null>(null)
 
+  // Los medios con movimientos en el turno son OBLIGATORIOS (se sabe que hubo, no cuánto); el resto es opcional.
+  const usados = useQuery({ queryKey: ['medios-usados'], queryFn: mediosUsados, gcTime: 0, retry: false })
+  const requeridos = (usados.data ?? []).filter((m) => m.codigo !== '10').map((m) => ({ codigo: m.codigo, nombre: m.nombre ?? m.codigo }))
+  const opcionales = OTROS_MEDIOS.filter((m) => !requeridos.some((r) => r.codigo === m.codigo))
+  const todos = [...requeridos, ...opcionales]
+  const faltan = requeridos.filter((m) => !otros[m.codigo])
+
   const efectivo = usarContador ? totalConteo(conteo) : soloNumero(efectivoTxt)
-  const otrosDeclarados = OTROS_MEDIOS.filter((m) => otros[m.codigo]).map((m) => ({ medio_pago_codigo: m.codigo, valor_contado: soloNumero(otros[m.codigo]!) }))
+  const otrosDeclarados = todos.filter((m) => otros[m.codigo]).map((m) => ({ medio_pago_codigo: m.codigo, valor_contado: soloNumero(otros[m.codigo]!) }))
 
   const cerrar = useMutation({
     mutationFn: () => cerrarTurno([{ medio_pago_codigo: '10', valor_contado: efectivo }, ...otrosDeclarados], observaciones.trim() || undefined),
@@ -163,8 +170,14 @@ export function CierreTurno() {
 
       <section className="grid gap-4 rounded-xl border-2 border-borde bg-superficie p-5 md:grid-cols-3">
         <h2 className="col-span-full text-xl font-bold">Otros medios (total declarado según sus voucher/reportes)</h2>
-        {OTROS_MEDIOS.map((m) => (
-          <Campo key={m.codigo} etiqueta={m.nombre}>
+        {requeridos.length > 0 && (
+          <p className="col-span-full text-suave" data-testid="cierre-medios-obligatorios">
+            En este turno hubo pagos con {requeridos.map((m) => m.nombre).join(', ')}: declare el total de cada uno (si no hay nada, escriba 0).
+          </p>
+        )}
+        {usados.isError && <Aviso tipo="aviso">No se pudo consultar los medios usados en el turno; declare todos los que correspondan.</Aviso>}
+        {todos.map((m) => (
+          <Campo key={m.codigo} etiqueta={requeridos.some((r) => r.codigo === m.codigo) ? `${m.nombre} (obligatorio)` : m.nombre}>
             <Input
               inputMode="numeric"
               className="text-right num"
@@ -181,7 +194,12 @@ export function CierreTurno() {
         <Input value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={300} />
       </Campo>
       {cerrar.isError && <Aviso tipo="error">{mensajeHumano(cerrar.error)}</Aviso>}
-      <Button variante="primario" tamano="grande" onClick={() => setConfirmando(true)} data-testid="cierre-declarar">
+      {faltan.length > 0 && (
+        <Aviso tipo="aviso">
+          <span data-testid="cierre-faltan">Falta declarar: {faltan.map((m) => m.nombre).join(', ')}.</span>
+        </Aviso>
+      )}
+      <Button variante="primario" tamano="grande" disabled={usados.isPending || faltan.length > 0} onClick={() => setConfirmando(true)} data-testid="cierre-declarar">
         Declarar y cerrar turno
       </Button>
 
@@ -192,7 +210,7 @@ export function CierreTurno() {
           </p>
           {otrosDeclarados.map((o) => (
             <p key={o.medio_pago_codigo}>
-              {OTROS_MEDIOS.find((m) => m.codigo === o.medio_pago_codigo)?.nombre}: <b className="num">{formatoCOP(o.valor_contado)}</b>
+              {todos.find((m) => m.codigo === o.medio_pago_codigo)?.nombre}: <b className="num">{formatoCOP(o.valor_contado)}</b>
             </p>
           ))}
           <div className="flex justify-end gap-3">

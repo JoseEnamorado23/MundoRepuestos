@@ -70,11 +70,25 @@ uv run python -m app.cli fiscal rangos|verificar|vincular|estado   # rangos de F
 uv run pytest -m factus -s                   # A MANO: sandbox real de Factus; NO corren por defecto (addopts -m 'not factus'), consumen consecutivos compartidos; se omiten sin FACTUS_* en .env
 uv run python -m scripts.perf_catalogo       # rendimiento con 50 000 productos (BD aparte mundorepuestos_test_perf; añadir --conservar para inspeccionarla)
 uv run pytest -m rendimiento -s              # A MANO: pruebas de rendimiento (p95 de ventas, importación de 5000 filas); NO corren por defecto (addopts -m 'not factus and not rendimiento')
-uv run python -m scripts.volcar_openapi > ../pos/openapi.json   # OpenAPI del backend (el POS lo usa: `npm run api:gen` en pos/)
+uv run python -m scripts.volcar_openapi                       # OpenAPI del backend (los frontends lo usan: `npm run api:gen` desde la raíz regenera packages/api-client)
 
 # psql interactivo (Windows/PowerShell; las comillas simples evitan que PowerShell expanda $POSTGRES_*)
 docker compose exec db sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB'
 ```
+
+### Frontends (npm workspaces desde la raíz del repo)
+Raíz `package.json` con workspaces `packages/api-client` (cliente tipado generado del OpenAPI + `crearCliente` con refresh), `packages/ui` (componentes, formatos y tema Tailwind compartidos), `pos/` y `backoffice/`. Un solo `npm install` en la raíz.
+```bash
+npm install                      # raíz: instala todos los workspaces
+npm run api:gen                  # regenera packages/api-client (volca el OpenAPI con uv y corre openapi-typescript)
+npm run typecheck                # pos + backoffice
+npm test                         # Vitest de pos y backoffice
+npm run dev:admin                # backoffice en http://127.0.0.1:5173/admin/ (Vite hace proxy de /api a BACKOFFICE_API, por defecto http://127.0.0.1:8000)
+npm run build:admin              # genera backoffice/dist; el backend lo sirve en /admin si existe (un solo servidor en el local)
+npm run test:e2e:admin           # Playwright del backoffice (BD desechable mundorepuestos_e2e, API :8010); NO correr a la vez que el e2e del POS
+npm run test:e2e:pos
+```
+Backoffice (`backoffice/`, React + Vite + Tailwind + TanStack Query/Table): login usuario/contraseña con refresh rotativo, menú y rutas por permiso (el backend siempre decide), módulos Hoy, Aprobaciones (remotas con aviso sonoro/notificación, inventario, revisión posterior), Catálogo (con etiquetas PDF), Inventario (con importación Excel), Ventas y caja, Facturación, Administración y Reportes (Excel/CSV). Diseño responsive: Hoy y Aprobaciones pensadas primero para el celular. En producción el backend sirve `backoffice/dist` en `/admin` (`app/main.py: montar_backoffice`; fallback de SPA).
 
 ### Puesta en marcha inicial (paso a paso)
 1. `cp .env.example .env` y completar: `DATABASE_URL`/`DB_PORT`, `JWT_SECRET` y `PIN_PEPPER` (generar con `uv run python -c "import secrets; print(secrets.token_urlsafe(48))"`), `ENV=desarrollo`. Si falta algo, la API y el CLI se detienen indicando qué falta y cómo obtenerlo.
@@ -82,7 +96,7 @@ docker compose exec db sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB'
    **Recrear la BD de desarrollo desde cero** (DESTRUCTIVO: borra todos sus datos; no toca `mundorepuestos_test`). Desde la raíz del repo, con los valores de `POSTGRES_USER`/`POSTGRES_DB` del `.env`:
    `docker compose exec db sh -c 'psql -U $POSTGRES_USER -d postgres -c "DROP DATABASE IF EXISTS $POSTGRES_DB WITH (FORCE)" -c "CREATE DATABASE $POSTGRES_DB OWNER $POSTGRES_USER"'`
    **Importante:** deja `NODO_ID=` vacío en `.env` antes de seguir. Si conserva el id del edge de una BD anterior, `crear-admin` y `datos-demo` fallan con `ForeignKeyViolation ... fk_*_nodo_origen_id_nodos` (solo usan el nodo nube cuando `NODO_ID` está vacío).
-   Luego: `uv run alembic upgrade head` (`alembic current` debe mostrar `0010 (head)`).
+   Luego: `uv run alembic upgrade head` (`alembic current` debe mostrar `0013 (head)`).
 3. `uv run python -m app.cli inicializar --nit ... --razon-social ... --sede-codigo ... --sede-nombre ...`: crea (idempotente) empresa, sede, nodo edge y las claves de `configuracion_sede` de la sede; imprime `NODO_ID (nodo edge) = ...`.
 4. En `.env` poner `NODO_ID=<ese id>` y `MODE=edge` (el arranque verifica que el nodo exista, esté activo y que MODE coincida con su tipo; `nodos listar` muestra los disponibles).
 5. `uv run python -m app.cli crear-admin ...` (primer administrador, con origen en el nodo edge). En modo no interactivo (scripts, CI) la clave se pasa con la variable `ADMIN_PASSWORD`; de lo contrario se pide sin eco.
@@ -140,7 +154,8 @@ Clientes: Taller Automotriz El Pistón S.A.S. (NIT 901234567), Transportes Andin
 - [x] **Migración 0012**: `sync.outbox_eventos.alcance` (`fiscal.*` = `local`: el agente de sync solo replica `sincronizable`; registro en `app/modules/sync/tipos_evento.py`), `POST /fiscal/documentos/{id}/corregir` (FE rechazada → `anulado` + FE nueva con adquirente corregido), servicio `api` en docker-compose con el mismo volumen de archivos que `worker-fiscal`.
 - [x] **POS de escritorio, parte 1** (`pos/`, ver `pos/README.md`): Tauri 2 + React/TS, cliente de API generado del OpenAPI, PIN, turno, venta con escáner HID, cobro mixto idempotente, autorizaciones (PIN o remota), FE/comprobante provisional, ESC/POS (TCP 9100 y cola de Windows RAW), Vitest + Playwright. Ajustes de backend: `POST /fiscal/documentos/{id}/corregir` acepta `actualizar_tercero` (actualiza `identidad.terceros` con evento y auditoría); el ticket trae `venta.codigo_barras` (`<caja>-<numero_interno>`, Code128); la sesión POS expone `permisos` y `redondeo_efectivo`; búsqueda y escáner devuelven `ubicacion` (principal de la sede); CORS por defecto: `tauri://localhost`, `http://tauri.localhost` y el dev server del POS (`:1420`); marcador pytest `rendimiento`.
 - [x] **POS de escritorio, parte 2** (`pos/`, ver `pos/README.md`): ventas en espera + «modo vendedor» (Enviar a caja, aviso por polling), devoluciones, movimientos de caja, cierre de turno con conteo ciego y contador de denominaciones, historial/reimpresión, cambio rápido de usuario, tolerancia a cortes (reintento automático con el mismo id), configuración del equipo protegida por login de administrador, modo kiosko, autostart e instalador NSIS. Backend: `cantidad_devolvible` en líneas, búsqueda de ventas por código de ticket, resumen de esperas, informe de cierre con `revision_posterior`, nombres en `TurnoOut`; pytest con advisory lock de sesión (una sola corrida a la vez) y precio de prueba con `vigente_desde` en el pasado (el reloj del contenedor PG no es monótono).
-- [ ] Tienda en línea y backoffice, agente de sync (solo `alcance='sincronizable'`; excluye `fiscal.*`), paso a producción de Factus, auto-actualización del POS (solo documentada) — NO iniciar hasta aprobación.
+- [x] **Migración 0013 + Backoffice web, etapa 1** (`backoffice/`, `packages/`): permiso `pos.cobrar` (confirmar/cobrar ventas y devoluciones; el vendedor recibe 403; el POS decide «modo vendedor» con él), `ventas.descuento_global_pct`, declaración obligatoria de los medios usados al cerrar turno (lo no declarado cuenta como 0), impresora «Vista previa / PDF» en el POS, endpoints de agregación (`/reportes/hoy`, `/reportes/ventas[/exportar]`, `/cajas/turnos`, `/cajas`, `/pos/devoluciones`, `/organizacion/sedes|configuracion`, `/roles/matriz`, `/catalogo/etiquetas/pdf`) y el backoffice completo (ver «Frontends»).
+- [ ] Tienda en línea, agente de sync (solo `alcance='sincronizable'`; excluye `fiscal.*`), paso a producción de Factus, auto-actualización del POS (solo documentada) — NO iniciar hasta aprobación.
 
 ## Grafo de conocimiento (Graphify)
 El proyecto tiene un grafo en `graphify-out/` (`graph.json`, `GRAPH_REPORT.md`, `graph.html`). Es una salida **derivada e ignorada por git**: se regenera, no se versiona.

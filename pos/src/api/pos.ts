@@ -158,6 +158,9 @@ export const listarMovimientos = () => datos(cliente().GET('/api/v1/pos/turnos/a
 export const registrarMovimiento = (cuerpo: MovimientoIn) =>
   datos(cliente().POST('/api/v1/pos/turnos/actual/movimientos', { body: cuerpo }))
 
+/** Medios de pago con movimientos en el turno (sin montos): el cierre exige declarar cada uno. */
+export const mediosUsados = () => datos(cliente().GET('/api/v1/pos/turnos/actual/medios-usados'))
+
 export const cerrarTurno = (conteo: { medio_pago_codigo: string; valor_contado: number }[], observaciones?: string) =>
   datos(
     cliente().POST('/api/v1/pos/turnos/actual/cierre', {

@@ -22,7 +22,7 @@ export function Pin() {
       iniciar(sesion)
       // Solo quien cobra (permiso de turno) tiene turno; un vendedor arma ventas y las envía a caja sin turno propio.
       try {
-        fijarTurno(sesion.permisos?.includes('cajas.turno.abrir') ? await turnoActual() : null)
+        fijarTurno(sesion.permisos?.includes('pos.cobrar') ? await turnoActual() : null)
       } catch (e) {
         useSesion.getState().cerrar() // sin saber el estado del turno no se deja entrar
         throw e

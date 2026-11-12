@@ -14,6 +14,7 @@ dependencies = [
     "pydantic-settings>=2.16.2",
     "pyjwt>=2.15.1",
     "python-multipart>=0.0.33",
+    "reportlab>=5.1.0",
     "sqlalchemy>=2.0",
     "truststore>=0.10.5",
     "uuid-utils>=1.2.0",

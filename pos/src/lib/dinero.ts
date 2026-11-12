@@ -1,23 +1,9 @@
 // Dinero en COP: se muestra SIN decimales (es-CO). La API entrega decimales como texto ("12500.00"); el servidor es
 // quien calcula los totales definitivos, aquí solo hay estimaciones para mostrar y el cambio del cobro.
 
-const fmt = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
-const fmtNum = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 })
+import { aNumero, formatoCantidad, formatoCOP } from '@mundo/ui'
 
-export function aNumero(v: string | number | null | undefined): number {
-  if (v === null || v === undefined || v === '') return 0
-  const n = typeof v === 'number' ? v : Number(v)
-  return Number.isFinite(n) ? n : 0
-}
-
-/** "$ 12.500" (sin decimales). */
-export function formatoCOP(v: string | number | null | undefined): string {
-  return fmt.format(Math.round(aNumero(v))).replace(/ /g, ' ')
-}
-
-export function formatoCantidad(v: string | number): string {
-  return fmtNum.format(aNumero(v))
-}
+export { aNumero, formatoCantidad, formatoCOP }
 
 /** Redondeo half-up a 2 decimales (centavos), igual que `r2` del backend. */
 export function r2(n: number): number {

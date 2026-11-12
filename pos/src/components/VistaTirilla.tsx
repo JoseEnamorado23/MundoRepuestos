@@ -73,6 +73,7 @@ export function VistaPreviaModal() {
     <Modal abierto={!!tirilla} onCerrar={cerrar} titulo="Vista previa de la tirilla" descripcion={`Papel de ${ancho} mm`} ancho="md">
       {tirilla && (
         <>
+          <style>{`@media print { @page { size: ${ancho}mm auto; margin: 0 } }`}</style>
           <div className="max-h-[60vh] overflow-auto rounded-lg border-2 border-borde bg-neutral-200 p-3" id="zona-impresion">
             <VistaTirilla tirilla={tirilla} ancho={ancho} />
           </div>
@@ -81,7 +82,7 @@ export function VistaPreviaModal() {
               Cerrar <Kbd>Esc</Kbd>
             </Button>
             <Button variante="primario" autoFocus onClick={() => window.print()}>
-              <Printer className="size-5" aria-hidden /> Imprimir
+              <Printer className="size-5" aria-hidden /> Imprimir / Guardar como PDF
             </Button>
           </div>
         </>

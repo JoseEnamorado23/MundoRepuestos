@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@mundo/ui/tema.css";
+/* Tailwind debe ver las clases de los componentes compartidos */
+@source "../../packages/ui/src";
+
+/* Móvil: sin zoom accidental en los campos, desplazamiento suave y sin desbordes horizontales */
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+input, select, textarea { font-size: 16px; }
+.pie-seguro { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

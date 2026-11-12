@@ -34,3 +34,10 @@ media/
 
 # Graphify: salida derivada (se regenera; ver sección «Grafo de conocimiento» en CLAUDE.md)
 graphify-out/
+
+# Backoffice: salidas de pruebas y datos generados
+backoffice/e2e/.estado*.json
+backoffice/e2e/capturas/
+backoffice/e2e/fixtures/
+test-results/
+playwright-report/

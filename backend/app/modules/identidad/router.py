@@ -6,13 +6,14 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Actor, Db, EmpleadoActual, persistir_si_falla, requiere_permiso
 from app.modules.identidad import empleados as svc_emp
 from app.modules.identidad import servicios as svc
-from app.modules.identidad.models import Empleado, Rol
+from app.modules.identidad.models import Empleado, Permiso, Rol, RolPermiso
 from app.modules.identidad.schemas import (
     ActivoIn,
     EmpleadoCrearIn,
@@ -136,3 +137,41 @@ def cambiar_activo(empleado_id: uuid.UUID, datos: ActivoIn, db: Db, actor: Admin
 @empleados_router.get("/roles", response_model=list[RolOut], summary="Listar roles")
 def listar_roles(db: Db, _: Admin) -> list[Rol]:
     return list(db.scalars(select(Rol).order_by(Rol.codigo)))
+
+
+class PermisoOut(BaseModel):
+    codigo: str
+    modulo: str
+    descripcion: str
+    requiere_autorizacion: bool
+
+
+class RolPermisosOut(BaseModel):
+    codigo: str
+    nombre: str
+    activo: bool
+    permisos: list[str]
+
+
+class MatrizOut(BaseModel):
+    roles: list[RolPermisosOut]
+    permisos: list[PermisoOut]
+
+
+@empleados_router.get("/roles/matriz", response_model=MatrizOut, summary="Roles con sus permisos (solo lectura)")
+def matriz_roles(db: Db, _: Admin) -> MatrizOut:
+    por_rol: dict[uuid.UUID, list[str]] = {}
+    for rol_id, codigo in db.execute(
+        select(RolPermiso.rol_id, RolPermiso.permiso_codigo).order_by(RolPermiso.permiso_codigo)
+    ):
+        por_rol.setdefault(rol_id, []).append(codigo)
+    return MatrizOut(
+        roles=[
+            RolPermisosOut(codigo=r.codigo, nombre=r.nombre, activo=r.activo, permisos=por_rol.get(r.id, []))
+            for r in db.scalars(select(Rol).order_by(Rol.codigo))
+        ],
+        permisos=[
+            PermisoOut.model_validate(p, from_attributes=True)
+            for p in db.scalars(select(Permiso).order_by(Permiso.modulo, Permiso.codigo))
+        ],
+    )

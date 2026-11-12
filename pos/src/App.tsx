@@ -27,7 +27,7 @@ export function App() {
   const sesion = useSesion((s) => s.sesion)
   const turno = useSesion((s) => s.turno)
   const turnoCargando = useSesion((s) => s.turnoCargando)
-  const puedeCobrar = useSesion((s) => s.tiene('cajas.turno.abrir'))
+  const puedeCobrar = useSesion((s) => s.tiene('pos.cobrar'))
   const { data: salud, isError, isPending } = useSalud()
   const sinConexion = configurado && !isPending && (isError || !salud)
 

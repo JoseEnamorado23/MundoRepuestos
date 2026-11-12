@@ -226,6 +226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roles/matriz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles con sus permisos (solo lectura) */
+        get: operations["matriz_roles_api_v1_roles_matriz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cajas/dispositivos": {
         parameters: {
             query?: never;
@@ -255,6 +272,23 @@ export interface paths {
         put?: never;
         /** Revoca un dispositivo */
         post: operations["revocar_dispositivo_api_v1_cajas_dispositivos__dispositivo_id__revocar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cajas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cajas de las sedes (para registrar dispositivos y filtrar) */
+        get: operations["listar_cajas_api_v1_cajas_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -347,6 +381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/turnos/actual/medios-usados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Medios de pago con movimientos en el turno (SIN montos): el cierre exige declarar cada uno */
+        get: operations["medios_usados_api_v1_pos_turnos_actual_medios_usados_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/turnos/actual/cierre": {
         parameters: {
             query?: never;
@@ -390,6 +441,23 @@ export interface paths {
         };
         /** Motivos de ingresos/retiros de efectivo */
         get: operations["motivos_caja_api_v1_pos_motivos_movimiento_caja_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cajas/turnos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Turnos de la sede (más recientes primero); lo esperado y la diferencia solo de los cerrados */
+        get: operations["listar_turnos_api_v1_cajas_turnos_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -527,7 +595,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Devoluciones de la sede (más recientes primero) */
+        get: operations["listar_devoluciones_api_v1_pos_devoluciones_get"];
         put?: never;
         /** Devolución parcial o total (política 'devolucion': libre hasta el umbral; reembolso; nota crédito) */
         post: operations["crear_devolucion_api_v1_pos_devoluciones_post"];
@@ -752,6 +821,108 @@ export interface paths {
         get?: never;
         /** Cambia la política de una acción (las de inventario se gobiernan con inventario.umbral_aprobacion) */
         put: operations["cambiar_api_v1_organizacion_politicas_autorizacion__sede_id___accion__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizacion/sedes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sedes que el empleado puede consultar */
+        get: operations["listar_sedes_api_v1_organizacion_sedes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizacion/configuracion/{sede_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parámetros de la sede editables en el backoffice */
+        get: operations["ver_configuracion_api_v1_organizacion_configuracion__sede_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizacion/configuracion/{sede_id}/{clave}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia un parámetro de la sede */
+        put: operations["cambiar_configuracion_api_v1_organizacion_configuracion__sede_id___clave__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reportes/hoy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pantalla «Hoy»: ventas del día vs. mismo día de la semana anterior, medios, vendedores, top 10, turnos y alertas */
+        get: operations["hoy_api_v1_reportes_hoy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reportes/ventas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ventas y utilidad bruta por rango de fechas, agrupadas por día/producto/categoría/marca/vendedor */
+        get: operations["ventas_api_v1_reportes_ventas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reportes/ventas/exportar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** El mismo reporte en Excel (.xlsx) o CSV */
+        get: operations["exportar_api_v1_reportes_ventas_exportar_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1365,6 +1536,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalogo/etiquetas/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PDF de etiquetas con código de barras (EAN-13 o Code128), nombre y precio vigente */
+        post: operations["etiquetas_pdf_api_v1_catalogo_etiquetas_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventario/bodegas": {
         parameters: {
             query?: never;
@@ -1926,6 +2114,21 @@ export interface components {
             /** Comentario */
             comentario: string | null;
         };
+        /** AlertasOut */
+        AlertasOut: {
+            /** Stock Bajo */
+            stock_bajo: number;
+            /** Fiscal Rechazados */
+            fiscal_rechazados: number;
+            /** Fiscal Abiertas */
+            fiscal_abiertas: number;
+            /** Revisiones Pendientes */
+            revisiones_pendientes: number;
+            /** Solicitudes Autorizacion */
+            solicitudes_autorizacion: number;
+            /** Inventario Pendiente Aprobacion */
+            inventario_pendiente_aprobacion: number;
+        };
         /** AniosModeloOut */
         AniosModeloOut: {
             /**
@@ -2104,6 +2307,27 @@ export interface components {
              */
             archivo: string;
         };
+        /** CajaOut */
+        CajaOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Sede Id
+             * Format: uuid
+             */
+            sede_id: string;
+            /** Sede Nombre */
+            sede_nombre: string;
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Activo */
+            activo: boolean;
+        };
         /** CategoriaIn */
         CategoriaIn: {
             /** Nombre */
@@ -2264,6 +2488,11 @@ export interface components {
             /** Activo */
             activo: boolean;
         };
+        /** ConfigIn */
+        ConfigIn: {
+            /** Valor */
+            valor: unknown;
+        };
         /** ConfigInventarioIn */
         ConfigInventarioIn: {
             /** Umbral Aprobacion */
@@ -2282,6 +2511,17 @@ export interface components {
             umbral_aprobacion: string;
             /** Propietario Autoaprueba */
             propietario_autoaprueba: boolean;
+        };
+        /** ConfigItemOut */
+        ConfigItemOut: {
+            /** Clave */
+            clave: string;
+            /** Valor */
+            valor: unknown;
+            /** Descripcion */
+            descripcion: string | null;
+            /** Por Defecto */
+            por_defecto: unknown;
         };
         /** ConteoIn */
         ConteoIn: {
@@ -2443,6 +2683,31 @@ export interface components {
              * @default false
              */
             repetida: boolean;
+        };
+        /** DevolucionResumenOut */
+        DevolucionResumenOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Venta Id
+             * Format: uuid
+             */
+            venta_id: string;
+            /** Numero Ticket */
+            numero_ticket: string | null;
+            /** Total */
+            total: string;
+            /** Estado */
+            estado: string;
+            /** Motivo */
+            motivo: string;
+            /** Confirmada At */
+            confirmada_at: string | null;
+            /** Registrada Por */
+            registrada_por: string | null;
         };
         /** DispositivoCreadoOut */
         DispositivoCreadoOut: {
@@ -2927,6 +3192,24 @@ export interface components {
              */
             poll_ms: number;
         };
+        /** EtiquetasIn */
+        EtiquetasIn: {
+            /** Producto Ids */
+            producto_ids: string[];
+            /**
+             * Formato
+             * @description 'rollo' = 50 x 30 mm, una etiqueta por página; 'carta' = 3 x 8 por hoja
+             * @default rollo
+             * @enum {string}
+             */
+            formato: "rollo" | "carta";
+            /**
+             * Copias
+             * @description Copias de cada etiqueta
+             * @default 1
+             */
+            copias: number;
+        };
         /** EventoOut */
         EventoOut: {
             /**
@@ -3017,6 +3300,29 @@ export interface components {
             /** Sku */
             sku?: string | null;
         };
+        /** FilaReporteOut */
+        FilaReporteOut: {
+            /** Clave */
+            clave: string;
+            /** Etiqueta */
+            etiqueta: string;
+            /** Num Ventas */
+            num_ventas: number;
+            /** Unidades */
+            unidades: string;
+            /** Venta Neta */
+            venta_neta: string;
+            /** Impuesto */
+            impuesto: string;
+            /** Total */
+            total: string;
+            /** Costo */
+            costo: string;
+            /** Utilidad */
+            utilidad: string;
+            /** Margen Pct */
+            margen_pct: string | null;
+        };
         /** FiscalEstado */
         FiscalEstado: {
             /** Proveedor */
@@ -3078,6 +3384,27 @@ export interface components {
             version_migracion?: string | null;
             bd: components["schemas"]["BdEstado"];
             fiscal?: components["schemas"]["FiscalEstado"] | null;
+        };
+        /** HoyOut */
+        HoyOut: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            hoy: components["schemas"]["TotalesDiaOut"];
+            mismo_dia_semana_anterior: components["schemas"]["TotalesDiaOut"];
+            /** Variacion Pct */
+            variacion_pct: string | null;
+            /** Por Medio Pago */
+            por_medio_pago: components["schemas"]["MedioOut"][];
+            /** Por Vendedor */
+            por_vendedor: components["schemas"]["VendedorOut"][];
+            /** Top Productos */
+            top_productos: components["schemas"]["TopProductoOut"][];
+            /** Turnos Abiertos */
+            turnos_abiertos: components["schemas"]["TurnoAbiertoOut"][];
+            alertas: components["schemas"]["AlertasOut"];
         };
         /** ImagenOut */
         ImagenOut: {
@@ -3417,11 +3744,36 @@ export interface components {
             /** Activo */
             activo?: boolean | null;
         };
+        /** MatrizOut */
+        MatrizOut: {
+            /** Roles */
+            roles: components["schemas"]["RolPermisosOut"][];
+            /** Permisos */
+            permisos: components["schemas"]["PermisoOut"][];
+        };
         /** MeOut */
         MeOut: {
             empleado: components["schemas"]["EmpleadoOut"];
             /** Permisos */
             permisos: string[];
+        };
+        /** MedioOut */
+        MedioOut: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Total */
+            total: string;
+            /** Num Pagos */
+            num_pagos: number;
+        };
+        /** MedioUsadoOut */
+        MedioUsadoOut: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre?: string | null;
         };
         /** MovimientoIn */
         MovimientoIn: {
@@ -3508,6 +3860,17 @@ export interface components {
         Pagina_CategoriaOut_: {
             /** Items */
             items: components["schemas"]["CategoriaOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Pagina[DevolucionResumenOut] */
+        Pagina_DevolucionResumenOut_: {
+            /** Items */
+            items: components["schemas"]["DevolucionResumenOut"][];
             /** Total */
             total: number;
             /** Limit */
@@ -3607,6 +3970,17 @@ export interface components {
         Pagina_RevisionOut_: {
             /** Items */
             items: components["schemas"]["RevisionOut"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Pagina[TurnoResumenOut] */
+        Pagina_TurnoResumenOut_: {
+            /** Items */
+            items: components["schemas"]["TurnoResumenOut"][];
             /** Total */
             total: number;
             /** Limit */
@@ -3737,6 +4111,17 @@ export interface components {
         PasswordIn: {
             /** Password */
             password: string;
+        };
+        /** PermisoOut */
+        PermisoOut: {
+            /** Codigo */
+            codigo: string;
+            /** Modulo */
+            modulo: string;
+            /** Descripcion */
+            descripcion: string;
+            /** Requiere Autorizacion */
+            requiere_autorizacion: boolean;
         };
         /** PinIn */
         PinIn: {
@@ -4187,6 +4572,24 @@ export interface components {
             /** Detalle */
             detalle: components["schemas"]["RevisionOut"][];
         };
+        /** ReporteOut */
+        ReporteOut: {
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Agrupar */
+            agrupar: string;
+            /** Filas */
+            filas: components["schemas"]["FilaReporteOut"][];
+            totales: components["schemas"]["TotalesReporteOut"];
+        };
         /** ResolucionIn */
         ResolucionIn: {
             /** Comentario */
@@ -4266,6 +4669,17 @@ export interface components {
             /** Activo */
             activo: boolean;
         };
+        /** RolPermisosOut */
+        RolPermisosOut: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Activo */
+            activo: boolean;
+            /** Permisos */
+            permisos: string[];
+        };
         /** RolesIn */
         RolesIn: {
             /** Roles */
@@ -4282,6 +4696,20 @@ export interface components {
             es_sede_principal: boolean;
             /** Tiene Pin */
             tiene_pin: boolean;
+        };
+        /** SedeOut */
+        SedeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+            /** Activo */
+            activo: boolean;
         };
         /** SedesIn */
         SedesIn: {
@@ -4602,6 +5030,78 @@ export interface components {
              */
             expira_en: number;
         };
+        /** TopProductoOut */
+        TopProductoOut: {
+            /**
+             * Producto Id
+             * Format: uuid
+             */
+            producto_id: string;
+            /** Sku */
+            sku: string;
+            /** Nombre */
+            nombre: string;
+            /** Unidades */
+            unidades: string;
+            /** Total */
+            total: string;
+        };
+        /** TotalesDiaOut */
+        TotalesDiaOut: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /** Num Ventas */
+            num_ventas: number;
+            /** Total */
+            total: string;
+            /** Devoluciones */
+            devoluciones: string;
+            /** Ticket Promedio */
+            ticket_promedio: string;
+        };
+        /** TotalesReporteOut */
+        TotalesReporteOut: {
+            /** Unidades */
+            unidades: string;
+            /** Venta Neta */
+            venta_neta: string;
+            /** Impuesto */
+            impuesto: string;
+            /** Total */
+            total: string;
+            /** Costo */
+            costo: string;
+            /** Utilidad */
+            utilidad: string;
+            /** Margen Pct */
+            margen_pct: string | null;
+        };
+        /** TurnoAbiertoOut */
+        TurnoAbiertoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Caja Codigo */
+            caja_codigo: string;
+            /** Caja Nombre */
+            caja_nombre: string;
+            /** Cajero */
+            cajero: string;
+            /**
+             * Abierto At
+             * Format: date-time
+             */
+            abierto_at: string;
+            /** Num Ventas */
+            num_ventas: number;
+            /** Total Ventas */
+            total_ventas: string;
+        };
         /** TurnoOut */
         TurnoOut: {
             /**
@@ -4639,6 +5139,44 @@ export interface components {
              * @description Nombre comercial o razón social, para encabezar comprobantes
              */
             empresa_nombre?: string | null;
+        };
+        /** TurnoResumenOut */
+        TurnoResumenOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Caja Id
+             * Format: uuid
+             */
+            caja_id: string;
+            /** Caja Codigo */
+            caja_codigo: string;
+            /** Caja Nombre */
+            caja_nombre: string;
+            /** Estado */
+            estado: string;
+            /** Cajero */
+            cajero: string;
+            /**
+             * Abierto At
+             * Format: date-time
+             */
+            abierto_at: string;
+            /** Cerrado At */
+            cerrado_at: string | null;
+            /** Base Efectivo */
+            base_efectivo: string;
+            /** Efectivo Esperado */
+            efectivo_esperado: string | null;
+            /** Efectivo Contado */
+            efectivo_contado: string | null;
+            /** Diferencia */
+            diferencia: string | null;
+            /** Cierre Forzado */
+            cierre_forzado: boolean;
         };
         /** UbicacionIn */
         UbicacionIn: {
@@ -4915,6 +5453,17 @@ export interface components {
             /** Activo */
             activo?: boolean | null;
         };
+        /** VendedorOut */
+        VendedorOut: {
+            /** Empleado Id */
+            empleado_id: string | null;
+            /** Nombre */
+            nombre: string;
+            /** Num Ventas */
+            num_ventas: number;
+            /** Total */
+            total: string;
+        };
         /** VentaIn */
         VentaIn: {
             /**
@@ -4983,6 +5532,12 @@ export interface components {
             tercero_id: string;
             /** Placa Vehiculo */
             placa_vehiculo: string | null;
+            /**
+             * Descuento Global Pct
+             * @description % de descuento global con que se armó el carrito (ya repartido en cada línea)
+             * @default 0
+             */
+            descuento_global_pct: string;
             /** Subtotal */
             subtotal: string;
             /** Descuento Total */
@@ -5702,6 +6257,26 @@ export interface operations {
             };
         };
     };
+    matriz_roles_api_v1_roles_matriz_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrizOut"];
+                };
+            };
+        };
+    };
     listar_dispositivos_api_v1_cajas_dispositivos_get: {
         parameters: {
             query?: {
@@ -5784,6 +6359,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispositivoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_cajas_api_v1_cajas_get: {
+        parameters: {
+            query?: {
+                sede_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CajaOut"][];
                 };
             };
             /** @description Validation Error */
@@ -5971,6 +6577,26 @@ export interface operations {
             };
         };
     };
+    medios_usados_api_v1_pos_turnos_actual_medios_usados_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedioUsadoOut"][];
+                };
+            };
+        };
+    };
     cerrar_turno_api_v1_pos_turnos_actual_cierre_post: {
         parameters: {
             query?: never;
@@ -6051,6 +6677,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["app__modules__cajas__router_turnos__MotivoOut"][];
+                };
+            };
+        };
+    };
+    listar_turnos_api_v1_cajas_turnos_get: {
+        parameters: {
+            query?: {
+                estado?: ("abierto" | "cerrado") | null;
+                caja_id?: string | null;
+                /** @description Abiertos desde (inclusive) */
+                desde?: string | null;
+                /** @description Abiertos hasta (exclusive) */
+                hasta?: string | null;
+                /** @description Solo cerrados con diferencia distinta de cero */
+                con_diferencia?: boolean;
+                sede_id?: string | null;
+                /** @description Máximo de filas (1-200) */
+                limit?: number;
+                /** @description Filas a saltar */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pagina_TurnoResumenOut_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6379,6 +7048,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EstadoFiscalVentaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_devoluciones_api_v1_pos_devoluciones_get: {
+        parameters: {
+            query?: {
+                /** @description Confirmadas desde (inclusive) */
+                desde?: string | null;
+                /** @description Confirmadas hasta (exclusive) */
+                hasta?: string | null;
+                venta_id?: string | null;
+                sede_id?: string | null;
+                /** @description Máximo de filas (1-200) */
+                limit?: number;
+                /** @description Filas a saltar */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pagina_DevolucionResumenOut_"];
                 };
             };
             /** @description Validation Error */
@@ -6886,6 +7595,198 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listar_sedes_api_v1_organizacion_sedes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SedeOut"][];
+                };
+            };
+        };
+    };
+    ver_configuracion_api_v1_organizacion_configuracion__sede_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sede_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigItemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cambiar_configuracion_api_v1_organizacion_configuracion__sede_id___clave__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sede_id: string;
+                clave: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hoy_api_v1_reportes_hoy_get: {
+        parameters: {
+            query?: {
+                /** @description Por defecto, hoy (America/Bogota) */
+                fecha?: string | null;
+                sede_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ventas_api_v1_reportes_ventas_get: {
+        parameters: {
+            query: {
+                desde: string;
+                hasta: string;
+                /** @description Cómo agrupar las líneas */
+                agrupar?: "dia" | "producto" | "categoria" | "marca" | "vendedor";
+                sede_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportar_api_v1_reportes_ventas_exportar_get: {
+        parameters: {
+            query: {
+                desde: string;
+                hasta: string;
+                formato?: "xlsx" | "csv";
+                /** @description Cómo agrupar las líneas */
+                agrupar?: "dia" | "producto" | "categoria" | "marca" | "vendedor";
+                sede_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
                 };
             };
             /** @description Validation Error */
@@ -8470,6 +9371,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    etiquetas_pdf_api_v1_catalogo_etiquetas_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EtiquetasIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

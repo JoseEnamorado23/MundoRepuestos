@@ -67,7 +67,7 @@ def turno_abierto(db: Session, caja_id: uuid.UUID, *, bloqueo: str | None = None
     return db.scalar(stmt.execution_options(populate_existing=True))
 
 
-def _codigo_efectivo(db: Session) -> str:
+def codigo_efectivo(db: Session) -> str:
     codigo = db.scalar(select(MedioPago.codigo).where(MedioPago.es_efectivo.is_(True)).order_by(MedioPago.codigo))
     if codigo is None:
         raise ReglaNegocio("No hay un medio de pago de tipo efectivo configurado.", code="sin_medio_efectivo")
@@ -89,7 +89,7 @@ def calcular_esperado(
     db: Session, turno: Turno, totales: TotalesTurno
 ) -> tuple[dict[str, Decimal], dict[str, Decimal]]:
     """(esperado por medio, desglose del efectivo)."""
-    efectivo = _codigo_efectivo(db)
+    efectivo = codigo_efectivo(db)
     ingresos, retiros = _sumas_movimientos(db, turno.id)
     medios = set(totales.ventas_por_medio) | set(totales.reembolsos_por_medio) | {efectivo}
     esperado = {
@@ -264,7 +264,7 @@ def _cerrar(
     motivo_forzado: str | None,
     dispositivo_id: uuid.UUID | None,
 ) -> Turno:
-    efectivo = _codigo_efectivo(db)
+    efectivo = codigo_efectivo(db)
     esperado, _ = calcular_esperado(db, turno, totales)
     sin_conteo = conteo is None
     if conteo is None:  # cierre forzado sin conteo: se cierra en lo esperado y queda marcado

@@ -6,10 +6,12 @@ import uuid
 from collections.abc import Callable
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.cajas import turnos as svc
 from app.modules.cajas.models import Caja, MovimientoCaja, Turno
+from app.modules.referencia.models import MedioPago
 from app.modules.ventas.servicios import totales_turno
 
 SedePermitida = Callable[[uuid.UUID], None]
@@ -96,3 +98,17 @@ def informe_cierre(db: Session, turno_id: uuid.UUID, sede_permitida: SedePermiti
     if t is not None:
         sede_permitida(db.get(Caja, t.caja_id).sede_id)
     return svc.informe_cierre(db, turno_id, totales_turno(db, turno_id))
+
+
+def medios_con_movimiento(db: Session, actor) -> list[tuple[str, str | None]]:
+    """(código, nombre) de los medios de pago que tuvieron ventas o reembolsos en el turno actual, SIN montos.
+
+    El POS exige declarar un valor por cada uno al cerrar (conteo ciego: se sabe que hubo movimiento, no cuánto).
+    El efectivo va siempre.
+    """
+    turno = svc.turno_actual(db, actor.pos)
+    t = totales_turno(db, turno.id)
+    efectivo = svc.codigo_efectivo(db)
+    codigos = set(t.ventas_por_medio) | set(t.reembolsos_por_medio) | {efectivo}
+    nombres = {m.codigo: m.nombre for m in db.scalars(select(MedioPago).where(MedioPago.codigo.in_(codigos)))}
+    return sorted(((c, nombres.get(c)) for c in codigos), key=lambda x: (x[0] != efectivo, x[0]))

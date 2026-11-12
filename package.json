@@ -1,0 +1,21 @@
+{
+  "name": "mundorepuestos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Workspace de npm: packages/api-client, packages/ui, pos/ (Tauri) y backoffice/ (web).",
+  "workspaces": [
+    "packages/*",
+    "pos",
+    "backoffice"
+  ],
+  "scripts": {
+    "api:gen": "npm run gen -w @mundo/api-client",
+    "dev:pos": "npm run dev -w mundorepuestos-pos",
+    "dev:admin": "npm run dev -w mundorepuestos-backoffice",
+    "build:admin": "npm run build -w mundorepuestos-backoffice",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "test:e2e:pos": "npm run test:e2e -w mundorepuestos-pos",
+    "test:e2e:admin": "npm run test:e2e -w mundorepuestos-backoffice"
+  }
+}

@@ -67,7 +67,7 @@ export function Ajustes() {
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo etiqueta="Tipo de conexión">
             <Select value={imp.tipo} onChange={(e) => cambiar({ tipo: e.target.value as ConfigImpresora['tipo'] })} aria-label="Tipo de conexión" data-testid="imp-tipo">
-              <option value="ninguna">Sin impresora</option>
+              <option value="vista_previa">Vista previa / PDF (sin impresora)</option>
               <option value="red">Red (TCP, puerto 9100)</option>
               <option value="windows">Impresora de Windows (por nombre)</option>
             </Select>
@@ -79,7 +79,7 @@ export function Ajustes() {
             </Select>
           </Campo>
         </div>
-        {imp.tipo !== 'ninguna' && (
+        {(imp.tipo === 'red' || imp.tipo === 'windows') && (
           <Campo
             etiqueta={imp.tipo === 'red' ? 'Dirección IP y puerto' : 'Nombre de la impresora'}
             ayuda={imp.tipo === 'red' ? 'Ejemplo: 192.168.1.50:9100 (si omite el puerto se usa 9100).' : 'Exactamente como aparece en Windows → Impresoras y escáneres.'}

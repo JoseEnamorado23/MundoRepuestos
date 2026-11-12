@@ -21,6 +21,7 @@ from app.modules.cajas.models import Caja, Dispositivo
 from app.modules.identidad.autorizaciones import SesionPosLike
 from app.modules.identidad.models import Autorizacion, Empleado, EmpleadoSede
 from app.modules.identidad.servicios import permisos_de
+from app.modules.organizacion.models import Sede
 from app.modules.sync.servicios import publicar_evento
 
 # Acción (permiso) que un supervisor puede autorizar -> valor del ENUM identidad.tipo_autorizacion
@@ -319,3 +320,20 @@ def crear_autorizacion(
         despues={"accion": accion},
     )
     return autorizacion
+
+
+def listar_cajas(db: Session, sede_id: uuid.UUID | None = None) -> list[dict]:
+    q = select(Caja, Sede.nombre).join(Sede, Sede.id == Caja.sede_id).order_by(Sede.nombre, Caja.codigo)
+    if sede_id is not None:
+        q = q.where(Caja.sede_id == sede_id)
+    return [
+        {
+            "id": c.id,
+            "sede_id": c.sede_id,
+            "sede_nombre": sn,
+            "codigo": c.codigo,
+            "nombre": c.nombre,
+            "activo": c.activo,
+        }
+        for c, sn in db.execute(q)
+    ]

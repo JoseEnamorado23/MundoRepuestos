@@ -666,6 +666,32 @@
         ]
       }
     },
+    "/api/v1/roles/matriz": {
+      "get": {
+        "tags": [
+          "empleados"
+        ],
+        "summary": "Roles con sus permisos (solo lectura)",
+        "operationId": "matriz_roles_api_v1_roles_matriz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatrizOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/cajas/dispositivos": {
       "post": {
         "tags": [
@@ -800,6 +826,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DispositivoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cajas": {
+      "get": {
+        "tags": [
+          "cajas"
+        ],
+        "summary": "Cajas de las sedes (para registrar dispositivos y filtrar)",
+        "operationId": "listar_cajas_api_v1_cajas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CajaOut"
+                  },
+                  "title": "Response Listar Cajas Api V1 Cajas Get"
                 }
               }
             }
@@ -1068,6 +1153,36 @@
         ]
       }
     },
+    "/api/v1/pos/turnos/actual/medios-usados": {
+      "get": {
+        "tags": [
+          "turnos"
+        ],
+        "summary": "Medios de pago con movimientos en el turno (SIN montos): el cierre exige declarar cada uno",
+        "operationId": "medios_usados_api_v1_pos_turnos_actual_medios_usados_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MedioUsadoOut"
+                  },
+                  "type": "array",
+                  "title": "Response Medios Usados Api V1 Pos Turnos Actual Medios Usados Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/pos/turnos/actual/cierre": {
       "post": {
         "tags": [
@@ -1190,6 +1305,175 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/cajas/turnos": {
+      "get": {
+        "tags": [
+          "turnos"
+        ],
+        "summary": "Turnos de la sede (más recientes primero); lo esperado y la diferencia solo de los cerrados",
+        "operationId": "listar_turnos_api_v1_cajas_turnos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "abierto",
+                    "cerrado"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          },
+          {
+            "name": "caja_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Caja Id"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Abiertos desde (inclusive)",
+              "title": "Desde"
+            },
+            "description": "Abiertos desde (inclusive)"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Abiertos hasta (exclusive)",
+              "title": "Hasta"
+            },
+            "description": "Abiertos hasta (exclusive)"
+          },
+          {
+            "name": "con_diferencia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo cerrados con diferencia distinta de cero",
+              "default": false,
+              "title": "Con Diferencia"
+            },
+            "description": "Solo cerrados con diferencia distinta de cero"
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Máximo de filas (1-200)",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Máximo de filas (1-200)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Filas a saltar",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Filas a saltar"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagina_TurnoResumenOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/cajas/turnos/{turno_id}/cierre-forzado": {
@@ -1850,15 +2134,20 @@
         ],
         "summary": "Devolución parcial o total (política 'devolucion': libre hasta el umbral; reembolso; nota crédito)",
         "operationId": "crear_devolucion_api_v1_pos_devoluciones_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DevolucionIn"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -1881,12 +2170,142 @@
               }
             }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "ventas"
+        ],
+        "summary": "Devoluciones de la sede (más recientes primero)",
+        "operationId": "listar_devoluciones_api_v1_pos_devoluciones_get",
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Confirmadas desde (inclusive)",
+              "title": "Desde"
+            },
+            "description": "Confirmadas desde (inclusive)"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Confirmadas hasta (exclusive)",
+              "title": "Hasta"
+            },
+            "description": "Confirmadas hasta (exclusive)"
+          },
+          {
+            "name": "venta_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venta Id"
+            }
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Máximo de filas (1-200)",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Máximo de filas (1-200)"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Filas a saltar",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Filas a saltar"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagina_DevolucionResumenOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/pos/devoluciones/{devolucion_id}": {
@@ -2803,6 +3222,428 @@
                   "title": "Response Cambiar Api V1 Organizacion Politicas Autorizacion  Sede Id   Accion  Put"
                 }
               }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizacion/sedes": {
+      "get": {
+        "tags": [
+          "organizacion"
+        ],
+        "summary": "Sedes que el empleado puede consultar",
+        "operationId": "listar_sedes_api_v1_organizacion_sedes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SedeOut"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Sedes Api V1 Organizacion Sedes Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizacion/configuracion/{sede_id}": {
+      "get": {
+        "tags": [
+          "organizacion"
+        ],
+        "summary": "Parámetros de la sede editables en el backoffice",
+        "operationId": "ver_configuracion_api_v1_organizacion_configuracion__sede_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sede_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConfigItemOut"
+                  },
+                  "title": "Response Ver Configuracion Api V1 Organizacion Configuracion  Sede Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizacion/configuracion/{sede_id}/{clave}": {
+      "put": {
+        "tags": [
+          "organizacion"
+        ],
+        "summary": "Cambia un parámetro de la sede",
+        "operationId": "cambiar_configuracion_api_v1_organizacion_configuracion__sede_id___clave__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sede_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Sede Id"
+            }
+          },
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigItemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reportes/hoy": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Pantalla «Hoy»: ventas del día vs. mismo día de la semana anterior, medios, vendedores, top 10, turnos y alertas",
+        "operationId": "hoy_api_v1_reportes_hoy_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fecha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Por defecto, hoy (America/Bogota)",
+              "title": "Fecha"
+            },
+            "description": "Por defecto, hoy (America/Bogota)"
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HoyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reportes/ventas": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Ventas y utilidad bruta por rango de fechas, agrupadas por día/producto/categoría/marca/vendedor",
+        "operationId": "ventas_api_v1_reportes_ventas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "agrupar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dia",
+                "producto",
+                "categoria",
+                "marca",
+                "vendedor"
+              ],
+              "type": "string",
+              "description": "Cómo agrupar las líneas",
+              "default": "dia",
+              "title": "Agrupar"
+            },
+            "description": "Cómo agrupar las líneas"
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reportes/ventas/exportar": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "El mismo reporte en Excel (.xlsx) o CSV",
+        "operationId": "exportar_api_v1_reportes_ventas_exportar_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "xlsx",
+                "csv"
+              ],
+              "type": "string",
+              "default": "xlsx",
+              "title": "Formato"
+            }
+          },
+          {
+            "name": "agrupar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "dia",
+                "producto",
+                "categoria",
+                "marca",
+                "vendedor"
+              ],
+              "type": "string",
+              "description": "Cómo agrupar las líneas",
+              "default": "dia",
+              "title": "Agrupar"
+            },
+            "description": "Cómo agrupar las líneas"
+          },
+          {
+            "name": "sede_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sede Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
             }
           },
           "422": {
@@ -6076,6 +6917,48 @@
         }
       }
     },
+    "/api/v1/catalogo/etiquetas/pdf": {
+      "post": {
+        "tags": [
+          "catalogo"
+        ],
+        "summary": "PDF de etiquetas con código de barras (EAN-13 o Code128), nombre y precio vigente",
+        "operationId": "etiquetas_pdf_api_v1_catalogo_etiquetas_pdf_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EtiquetasIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/inventario/bodegas": {
       "get": {
         "tags": [
@@ -8500,6 +9383,44 @@
         ],
         "title": "AlertaOut"
       },
+      "AlertasOut": {
+        "properties": {
+          "stock_bajo": {
+            "type": "integer",
+            "title": "Stock Bajo"
+          },
+          "fiscal_rechazados": {
+            "type": "integer",
+            "title": "Fiscal Rechazados"
+          },
+          "fiscal_abiertas": {
+            "type": "integer",
+            "title": "Fiscal Abiertas"
+          },
+          "revisiones_pendientes": {
+            "type": "integer",
+            "title": "Revisiones Pendientes"
+          },
+          "solicitudes_autorizacion": {
+            "type": "integer",
+            "title": "Solicitudes Autorizacion"
+          },
+          "inventario_pendiente_aprobacion": {
+            "type": "integer",
+            "title": "Inventario Pendiente Aprobacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stock_bajo",
+          "fiscal_rechazados",
+          "fiscal_abiertas",
+          "revisiones_pendientes",
+          "solicitudes_autorizacion",
+          "inventario_pendiente_aprobacion"
+        ],
+        "title": "AlertasOut"
+      },
       "AniosModeloOut": {
         "properties": {
           "modelo_id": {
@@ -8898,6 +9819,46 @@
           "archivo"
         ],
         "title": "Body_validar_importacion_api_v1_inventario_importaciones_validar_post"
+      },
+      "CajaOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "sede_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sede Id"
+          },
+          "sede_nombre": {
+            "type": "string",
+            "title": "Sede Nombre"
+          },
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sede_id",
+          "sede_nombre",
+          "codigo",
+          "nombre",
+          "activo"
+        ],
+        "title": "CajaOut"
       },
       "CategoriaIn": {
         "properties": {
@@ -9346,6 +10307,18 @@
         ],
         "title": "CompatibilidadOut"
       },
+      "ConfigIn": {
+        "properties": {
+          "valor": {
+            "title": "Valor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valor"
+        ],
+        "title": "ConfigIn"
+      },
       "ConfigInventarioIn": {
         "properties": {
           "umbral_aprobacion": {
@@ -9401,6 +10374,39 @@
           "propietario_autoaprueba"
         ],
         "title": "ConfigInventarioOut"
+      },
+      "ConfigItemOut": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "valor": {
+            "title": "Valor"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "por_defecto": {
+            "title": "Por Defecto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "valor",
+          "descripcion",
+          "por_defecto"
+        ],
+        "title": "ConfigItemOut"
       },
       "ConteoIn": {
         "properties": {
@@ -9890,6 +10896,78 @@
           "documento_fiscal"
         ],
         "title": "DevolucionOut"
+      },
+      "DevolucionResumenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "venta_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Venta Id"
+          },
+          "numero_ticket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Ticket"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "confirmada_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmada At"
+          },
+          "registrada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrada Por"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "venta_id",
+          "numero_ticket",
+          "total",
+          "estado",
+          "motivo",
+          "confirmada_at",
+          "registrada_por"
+        ],
+        "title": "DevolucionResumenOut"
       },
       "DispositivoCreadoOut": {
         "properties": {
@@ -11379,6 +12457,43 @@
         ],
         "title": "EstadoSolicitudOut"
       },
+      "EtiquetasIn": {
+        "properties": {
+          "producto_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Producto Ids"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "rollo",
+              "carta"
+            ],
+            "title": "Formato",
+            "description": "'rollo' = 50 x 30 mm, una etiqueta por página; 'carta' = 3 x 8 por hoja",
+            "default": "rollo"
+          },
+          "copias": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Copias",
+            "description": "Copias de cada etiqueta",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_ids"
+        ],
+        "title": "EtiquetasIn"
+      },
       "EventoOut": {
         "properties": {
           "id": {
@@ -11617,6 +12732,71 @@
         ],
         "title": "FilaReporte"
       },
+      "FilaReporteOut": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "num_ventas": {
+            "type": "integer",
+            "title": "Num Ventas"
+          },
+          "unidades": {
+            "type": "string",
+            "title": "Unidades"
+          },
+          "venta_neta": {
+            "type": "string",
+            "title": "Venta Neta"
+          },
+          "impuesto": {
+            "type": "string",
+            "title": "Impuesto"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "costo": {
+            "type": "string",
+            "title": "Costo"
+          },
+          "utilidad": {
+            "type": "string",
+            "title": "Utilidad"
+          },
+          "margen_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margen Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "etiqueta",
+          "num_ventas",
+          "unidades",
+          "venta_neta",
+          "impuesto",
+          "total",
+          "costo",
+          "utilidad",
+          "margen_pct"
+        ],
+        "title": "FilaReporteOut"
+      },
       "FiscalEstado": {
         "properties": {
           "proveedor": {
@@ -11789,6 +12969,76 @@
           "bd"
         ],
         "title": "HealthOut"
+      },
+      "HoyOut": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "hoy": {
+            "$ref": "#/components/schemas/TotalesDiaOut"
+          },
+          "mismo_dia_semana_anterior": {
+            "$ref": "#/components/schemas/TotalesDiaOut"
+          },
+          "variacion_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion Pct"
+          },
+          "por_medio_pago": {
+            "items": {
+              "$ref": "#/components/schemas/MedioOut"
+            },
+            "type": "array",
+            "title": "Por Medio Pago"
+          },
+          "por_vendedor": {
+            "items": {
+              "$ref": "#/components/schemas/VendedorOut"
+            },
+            "type": "array",
+            "title": "Por Vendedor"
+          },
+          "top_productos": {
+            "items": {
+              "$ref": "#/components/schemas/TopProductoOut"
+            },
+            "type": "array",
+            "title": "Top Productos"
+          },
+          "turnos_abiertos": {
+            "items": {
+              "$ref": "#/components/schemas/TurnoAbiertoOut"
+            },
+            "type": "array",
+            "title": "Turnos Abiertos"
+          },
+          "alertas": {
+            "$ref": "#/components/schemas/AlertasOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "hoy",
+          "mismo_dia_semana_anterior",
+          "variacion_pct",
+          "por_medio_pago",
+          "por_vendedor",
+          "top_productos",
+          "turnos_abiertos",
+          "alertas"
+        ],
+        "title": "HoyOut"
       },
       "ImagenOut": {
         "properties": {
@@ -12714,6 +13964,30 @@
         "type": "object",
         "title": "MarcaPatch"
       },
+      "MatrizOut": {
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RolPermisosOut"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "permisos": {
+            "items": {
+              "$ref": "#/components/schemas/PermisoOut"
+            },
+            "type": "array",
+            "title": "Permisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "roles",
+          "permisos"
+        ],
+        "title": "MatrizOut"
+      },
       "MeOut": {
         "properties": {
           "empleado": {
@@ -12733,6 +14007,58 @@
           "permisos"
         ],
         "title": "MeOut"
+      },
+      "MedioOut": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "num_pagos": {
+            "type": "integer",
+            "title": "Num Pagos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre",
+          "total",
+          "num_pagos"
+        ],
+        "title": "MedioOut"
+      },
+      "MedioUsadoOut": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo"
+        ],
+        "title": "MedioUsadoOut"
       },
       "MovimientoIn": {
         "properties": {
@@ -12976,6 +14302,37 @@
           "offset"
         ],
         "title": "Pagina[CategoriaOut]"
+      },
+      "Pagina_DevolucionResumenOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DevolucionResumenOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Pagina[DevolucionResumenOut]"
       },
       "Pagina_DocumentoListaOut_": {
         "properties": {
@@ -13255,6 +14612,37 @@
           "offset"
         ],
         "title": "Pagina[RevisionOut]"
+      },
+      "Pagina_TurnoResumenOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TurnoResumenOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Pagina[TurnoResumenOut]"
       },
       "Pagina_UbicacionOut_": {
         "properties": {
@@ -13618,6 +15006,34 @@
           "password"
         ],
         "title": "PasswordIn"
+      },
+      "PermisoOut": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "modulo": {
+            "type": "string",
+            "title": "Modulo"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "requiere_autorizacion": {
+            "type": "boolean",
+            "title": "Requiere Autorizacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo",
+          "modulo",
+          "descripcion",
+          "requiere_autorizacion"
+        ],
+        "title": "PermisoOut"
       },
       "PinIn": {
         "properties": {
@@ -14948,6 +16364,43 @@
         ],
         "title": "ReporteDiarioOut"
       },
+      "ReporteOut": {
+        "properties": {
+          "desde": {
+            "type": "string",
+            "format": "date",
+            "title": "Desde"
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date",
+            "title": "Hasta"
+          },
+          "agrupar": {
+            "type": "string",
+            "title": "Agrupar"
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaReporteOut"
+            },
+            "type": "array",
+            "title": "Filas"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesReporteOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde",
+          "hasta",
+          "agrupar",
+          "filas",
+          "totales"
+        ],
+        "title": "ReporteOut"
+      },
       "ResolucionIn": {
         "properties": {
           "comentario": {
@@ -15180,6 +16633,37 @@
         ],
         "title": "RolOut"
       },
+      "RolPermisosOut": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          },
+          "permisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre",
+          "activo",
+          "permisos"
+        ],
+        "title": "RolPermisosOut"
+      },
       "RolesIn": {
         "properties": {
           "roles": {
@@ -15219,6 +16703,35 @@
           "tiene_pin"
         ],
         "title": "SedeAsignadaOut"
+      },
+      "SedeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "activo"
+        ],
+        "title": "SedeOut"
       },
       "SedesIn": {
         "properties": {
@@ -16213,6 +17726,169 @@
         ],
         "title": "TokenOut"
       },
+      "TopProductoOut": {
+        "properties": {
+          "producto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Producto Id"
+          },
+          "sku": {
+            "type": "string",
+            "title": "Sku"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "unidades": {
+            "type": "string",
+            "title": "Unidades"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "producto_id",
+          "sku",
+          "nombre",
+          "unidades",
+          "total"
+        ],
+        "title": "TopProductoOut"
+      },
+      "TotalesDiaOut": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "num_ventas": {
+            "type": "integer",
+            "title": "Num Ventas"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "devoluciones": {
+            "type": "string",
+            "title": "Devoluciones"
+          },
+          "ticket_promedio": {
+            "type": "string",
+            "title": "Ticket Promedio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "num_ventas",
+          "total",
+          "devoluciones",
+          "ticket_promedio"
+        ],
+        "title": "TotalesDiaOut"
+      },
+      "TotalesReporteOut": {
+        "properties": {
+          "unidades": {
+            "type": "string",
+            "title": "Unidades"
+          },
+          "venta_neta": {
+            "type": "string",
+            "title": "Venta Neta"
+          },
+          "impuesto": {
+            "type": "string",
+            "title": "Impuesto"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "costo": {
+            "type": "string",
+            "title": "Costo"
+          },
+          "utilidad": {
+            "type": "string",
+            "title": "Utilidad"
+          },
+          "margen_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margen Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unidades",
+          "venta_neta",
+          "impuesto",
+          "total",
+          "costo",
+          "utilidad",
+          "margen_pct"
+        ],
+        "title": "TotalesReporteOut"
+      },
+      "TurnoAbiertoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "caja_codigo": {
+            "type": "string",
+            "title": "Caja Codigo"
+          },
+          "caja_nombre": {
+            "type": "string",
+            "title": "Caja Nombre"
+          },
+          "cajero": {
+            "type": "string",
+            "title": "Cajero"
+          },
+          "abierto_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Abierto At"
+          },
+          "num_ventas": {
+            "type": "integer",
+            "title": "Num Ventas"
+          },
+          "total_ventas": {
+            "type": "string",
+            "title": "Total Ventas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "caja_codigo",
+          "caja_nombre",
+          "cajero",
+          "abierto_at",
+          "num_ventas",
+          "total_ventas"
+        ],
+        "title": "TurnoAbiertoOut"
+      },
       "TurnoOut": {
         "properties": {
           "id": {
@@ -16299,6 +17975,111 @@
           "base_efectivo"
         ],
         "title": "TurnoOut"
+      },
+      "TurnoResumenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "caja_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Caja Id"
+          },
+          "caja_codigo": {
+            "type": "string",
+            "title": "Caja Codigo"
+          },
+          "caja_nombre": {
+            "type": "string",
+            "title": "Caja Nombre"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "cajero": {
+            "type": "string",
+            "title": "Cajero"
+          },
+          "abierto_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Abierto At"
+          },
+          "cerrado_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cerrado At"
+          },
+          "base_efectivo": {
+            "type": "string",
+            "title": "Base Efectivo"
+          },
+          "efectivo_esperado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efectivo Esperado"
+          },
+          "efectivo_contado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efectivo Contado"
+          },
+          "diferencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diferencia"
+          },
+          "cierre_forzado": {
+            "type": "boolean",
+            "title": "Cierre Forzado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "caja_id",
+          "caja_codigo",
+          "caja_nombre",
+          "estado",
+          "cajero",
+          "abierto_at",
+          "cerrado_at",
+          "base_efectivo",
+          "efectivo_esperado",
+          "efectivo_contado",
+          "diferencia",
+          "cierre_forzado"
+        ],
+        "title": "TurnoResumenOut"
       },
       "UbicacionIn": {
         "properties": {
@@ -17235,6 +19016,42 @@
         "type": "object",
         "title": "VehiculoVersionPatch"
       },
+      "VendedorOut": {
+        "properties": {
+          "empleado_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empleado Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "num_ventas": {
+            "type": "integer",
+            "title": "Num Ventas"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "empleado_id",
+          "nombre",
+          "num_ventas",
+          "total"
+        ],
+        "title": "VendedorOut"
+      },
       "VentaIn": {
         "properties": {
           "id": {
@@ -17437,6 +19254,12 @@
               }
             ],
             "title": "Placa Vehiculo"
+          },
+          "descuento_global_pct": {
+            "type": "string",
+            "title": "Descuento Global Pct",
+            "description": "% de descuento global con que se armó el carrito (ya repartido en cada línea)",
+            "default": "0"
           },
           "subtotal": {
             "type": "string",

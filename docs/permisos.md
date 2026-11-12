@@ -12,11 +12,11 @@
 
 | Rol | Permisos |
 |---|---|
-| `administrador` | 33 |
+| `administrador` | 34 |
 | `bodeguero` | 7 |
-| `cajero` | 9 |
-| `propietario` | 33 |
-| `supervisor` | 30 |
+| `cajero` | 10 |
+| `propietario` | 34 |
+| `supervisor` | 31 |
 | `vendedor` | 5 |
 
 ## Permisos
@@ -48,6 +48,7 @@
 | `pos.acceder` | pos | Iniciar sesión en el POS de una sede | no | `administrador`, `cajero`, `propietario`, `supervisor`, `vendedor` |
 | `pos.anular` | pos | Anular o descartar una venta | sí | `administrador`, `propietario`, `supervisor` |
 | `pos.cambiar_precio` | pos | Cambiar el precio de una línea (quien lo tiene no necesita autorización; también es la acción que autoriza un supervisor) | sí | `administrador`, `propietario`, `supervisor` |
+| `pos.cobrar` | pos | Cobrar ventas y registrar devoluciones en la caja (exige ser el dueño del turno) | no | `administrador`, `cajero`, `propietario`, `supervisor` |
 | `pos.descuento_mayor` | pos | Aplicar descuentos por encima del tope del cajero | sí | `administrador`, `propietario`, `supervisor` |
 | `pos.devolver` | pos | Registrar devoluciones de venta | sí | `administrador`, `propietario`, `supervisor` |
 | `pos.retirar_efectivo` | pos | Retirar efectivo de la caja durante el turno | sí | `administrador`, `propietario`, `supervisor` |

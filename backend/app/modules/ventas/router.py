@@ -6,6 +6,7 @@ Los routers solo validan la entrada, llaman al caso de uso (`app.aplicacion`) y 
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
@@ -21,6 +22,7 @@ from app.aplicacion import ventas as uc
 from app.aplicacion.devoluciones import DevolucionDetalle
 from app.aplicacion.ventas import VentaDetalle
 from app.core.errores import ReglaNegocio
+from app.modules.ventas import devoluciones as svc_dev
 from app.modules.ventas import servicios as svc
 from app.modules.ventas.models import MotivoDevolucion
 from app.modules.ventas.schemas import (
@@ -47,6 +49,9 @@ class MotivoOut(BaseModel):
 
 router = APIRouter(prefix="/pos", tags=["ventas"])
 Vende = Annotated[Actor, Depends(requiere_permiso("pos.vender", canal="pos"))]
+# Cobrar (confirmar la venta, también una que estaba en espera) y devolver exigen `pos.cobrar` ADEMÁS de ser el dueño
+# del turno abierto de la caja (lo comprueba el servicio). El vendedor arma ventas, no las cobra.
+Cobra = Annotated[Actor, Depends(requiere_permiso("pos.cobrar", canal="pos"))]
 Ve = Annotated[Actor, Depends(requiere_permiso("ventas.ver"))]
 
 
@@ -107,7 +112,7 @@ def _sede(db, actor: Actor, sede_id: uuid.UUID | None) -> uuid.UUID:
     status_code=201,
     summary="Confirma una venta COMPLETA (idempotente por id). 201 = creada; 200 = el id ya existía",
 )
-def confirmar_venta(datos: VentaIn, db: Db, actor: Vende, response: Response) -> VentaOut:
+def confirmar_venta(datos: VentaIn, db: Db, actor: Cobra, response: Response) -> VentaOut:
     d = uc.confirmar_venta(db, actor, datos)
     if not d.creada:
         response.status_code = 200
@@ -241,11 +246,58 @@ def _devolucion_out(d: DevolucionDetalle, repetida: bool = False) -> DevolucionO
     status_code=201,
     summary="Devolución parcial o total (política 'devolucion': libre hasta el umbral; reembolso; nota crédito)",
 )
-def crear_devolucion(datos: DevolucionIn, db: Db, actor: Vende, response: Response) -> DevolucionOut:
+def crear_devolucion(datos: DevolucionIn, db: Db, actor: Cobra, response: Response) -> DevolucionOut:
     d = uc_dev.registrar_devolucion(db, actor, datos)
     if not d.creada:
         response.status_code = 200
     return _devolucion_out(d, repetida=not d.creada)
+
+
+class DevolucionResumenOut(BaseModel):
+    id: uuid.UUID
+    venta_id: uuid.UUID
+    numero_ticket: str | None
+    total: Decimal
+    estado: str
+    motivo: str
+    confirmada_at: datetime | None
+    registrada_por: str | None
+
+
+@router.get(
+    "/devoluciones",
+    response_model=Pagina[DevolucionResumenOut],
+    summary="Devoluciones de la sede (más recientes primero)",
+)
+def listar_devoluciones(
+    db: Db,
+    actor: Ve,
+    pag: Pag,
+    desde: Annotated[datetime | None, Query(description="Confirmadas desde (inclusive)")] = None,
+    hasta: Annotated[datetime | None, Query(description="Confirmadas hasta (exclusive)")] = None,
+    venta_id: Annotated[uuid.UUID | None, Query()] = None,
+    sede_id: Annotated[uuid.UUID | None, Query()] = None,
+):
+    consulta = svc_dev.consulta_devoluciones(_sede(db, actor, sede_id), desde=desde, hasta=hasta, venta_id=venta_id)
+    filas, total = paginar(db, consulta, pag, scalars=False)
+    return Pagina[DevolucionResumenOut](
+        items=[
+            DevolucionResumenOut(
+                id=d.id,
+                venta_id=d.venta_id,
+                numero_ticket=f"{caja}-{num:06d}" if caja and num else None,
+                total=d.total,
+                estado=d.estado,
+                motivo=motivo,
+                confirmada_at=d.confirmada_at,
+                registrada_por=f"{nom} {ape}" if nom else None,
+            )
+            for d, caja, num, motivo, nom, ape in filas
+        ],
+        total=total,
+        limit=pag.limit,
+        offset=pag.offset,
+    )
 
 
 @router.get("/devoluciones/{devolucion_id}", response_model=DevolucionOut, summary="Detalle de una devolución")

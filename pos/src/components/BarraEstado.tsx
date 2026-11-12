@@ -90,7 +90,7 @@ export function BarraEstado() {
   const fiscalOk = !!f && f.worker_activo && !(f.rechazados ?? 0)
   const oscuro = document.documentElement.classList.contains('dark')
   const kiosko = useConfig((c) => c.kiosko)
-  const puedeCobrar = useSesion((st) => st.tiene('cajas.turno.abrir'))
+  const puedeCobrar = useSesion((st) => st.tiene('pos.cobrar'))
   const hayCarrito = useCarrito((c) => c.lineas.length > 0)
   const navegar = useNavigate()
   const [confirmarSalida, setConfirmarSalida] = useState(false)
@@ -179,11 +179,6 @@ export function BarraEstado() {
         {sesion && (
           <Button variante="secundario" onClick={cambiarUsuario} data-testid="cambiar-usuario">
             <UserRoundCog className="size-4" aria-hidden /> Cambiar usuario
-          </Button>
-        )}
-        {sesion && (
-          <Button variante="secundario" onClick={cambiarUsuario} data-testid="cerrar-sesion">
-            <Power className="size-4" aria-hidden /> Cerrar sesión
           </Button>
         )}
         {kiosko && enTauri() && (

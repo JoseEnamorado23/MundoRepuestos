@@ -126,6 +126,9 @@ class VentaOut(_Out):
     cajero_id: uuid.UUID | None = None
     tercero_id: uuid.UUID
     placa_vehiculo: str | None
+    descuento_global_pct: Decimal = Field(
+        Decimal("0"), description="% de descuento global con que se armó el carrito (ya repartido en cada línea)"
+    )
     subtotal: Dinero
     descuento_total: Dinero
     impuesto_total: Dinero

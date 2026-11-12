@@ -20,7 +20,7 @@ export const useSesion = create<Estado>((set, get) => ({
   turno: null,
   turnoCargando: false,
   aviso: null,
-  iniciar: (sesion) => set({ sesion, aviso: null, turnoCargando: !!sesion.permisos?.includes('cajas.turno.abrir') }),
+  iniciar: (sesion) => set({ sesion, aviso: null, turnoCargando: !!sesion.permisos?.includes('pos.cobrar') }),
   fijarTurno: (turno) => set({ turno, turnoCargando: false }),
   cerrar: (aviso) => set({ sesion: null, turno: null, turnoCargando: false, aviso: aviso ?? null }),
   tiene: (permiso) => !!get().sesion?.permisos?.includes(permiso),

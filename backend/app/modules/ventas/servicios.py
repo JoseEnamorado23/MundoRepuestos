@@ -335,6 +335,7 @@ def confirmar_venta(db: Session, actor, datos) -> ResultadoVenta:
     venta.tercero_id = tercero.id
     venta.lista_precio_id = lista.id
     venta.placa_vehiculo = datos.placa_vehiculo
+    venta.descuento_global_pct = Decimal(datos.descuento_global_pct)
     venta.notas = datos.notas
     venta.subtotal, venta.descuento_total, venta.impuesto_total = tot.subtotal, tot.descuento_total, tot.impuesto_total
     venta.redondeo, venta.total = tot.redondeo, tot.total
@@ -499,6 +500,7 @@ def suspender_venta(db: Session, actor, datos) -> Venta:
     venta.tercero_id = tercero.id
     venta.lista_precio_id = lista.id
     venta.placa_vehiculo = datos.placa_vehiculo
+    venta.descuento_global_pct = Decimal(datos.descuento_global_pct)
     venta.notas = datos.notas
     venta.subtotal, venta.descuento_total, venta.impuesto_total = tot.subtotal, tot.descuento_total, tot.impuesto_total
     venta.redondeo, venta.total = CERO, tot.total

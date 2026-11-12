@@ -1523,6 +1523,7 @@ ENUMs `ventas.canal_venta ('pos','web')`, `ventas.estado_venta ('borrador','conf
 | `numero_interno` | bigint | NULL | — | Consecutivo **interno** por caja (sin valor fiscal) para el tiquete y la búsqueda; asignado al confirmar con `cajas.siguiente_numero_interno`. El número fiscal vive en `documentos_fiscales`. |
 | `subtotal` | numeric(18,2) | NOT NULL | `0` | Σ `base_gravable` (§1.7). |
 | `descuento_total` | numeric(18,2) | NOT NULL | `0` | Informativo. |
+| `descuento_global_pct` | numeric(7,4) | NOT NULL | `0` | **(0013)** % de descuento global que el POS repartió entre las líneas al armar la venta (`ck_ventas_descuento_global_rango`: 0–100). Es informativo (el valor real ya está en cada línea): solo permite avisar «el descuento global se aplicó a cada línea» al retomar una venta en espera. |
 | `impuesto_total` | numeric(18,2) | NOT NULL | `0` | |
 | `redondeo` | numeric(18,2) | NOT NULL | `0` | |
 | `total` | numeric(18,2) | NOT NULL | `0` | |
@@ -2680,6 +2681,10 @@ Notas de Fase 1: (i) `productos_ubicaciones` y `alertas_stock` entran porque la 
 * `sync.outbox_eventos.alcance` (`local` | `sincronizable`, defecto `sincronizable`, `ck_outbox_eventos_alcance`); backfill: `fiscal.%` → `local`. Registro central en `app/modules/sync/tipos_evento.py`. Regla para el agente de sync en §13.1.
 * `fiscal.estado_documento_fiscal` + `anulado`; `fiscal.tipo_evento_fiscal` + `correccion` (`ALTER TYPE ... ADD VALUE`; el `downgrade` no puede quitarlos de un ENUM, devuelve los `anulado` a `rechazado`).
 * `fiscal.documentos_fiscales.documento_corrige_id` + `ck_documentos_fiscales_corrige_otro` + `uq_documentos_fiscales_corrige` (§12.3). Flujo: FE `rechazado` → `corregir` (permiso `fiscal.gestionar`, auditado `fiscal.documento_corregido`) → la rechazada queda `anulado`/`vigente=false` y nace una FE nueva `pendiente_envio` para la misma venta. Las NC pendientes que apuntan a la FE anulada se emiten contra la nueva (el worker sigue la cadena `documento_corrige_id`). Solo FE de venta; las NC rechazadas se reintentan, no se corrigen.
+
+### Migración 0013 — permiso `pos.cobrar` y descuento global de la venta (0 tablas nuevas → 88)
+* Permiso `pos.cobrar` (módulo `pos`): «Cobrar» = confirmar una venta, cobrar una venta en espera y registrar devoluciones desde la caja. Se asigna a todo rol que tenga `cajas.turno.abrir` (los que abren turno). Un vendedor (arma el carrito: `pos.vender`) sin este permiso recibe **403** en `POST /pos/ventas` y `POST /pos/devoluciones`; el POS decide su «modo vendedor» con `pos.cobrar`, pero la regla vive en el backend. Además el cobrador debe ser el dueño del turno abierto de esa caja (ya se exigía).
+* `ventas.ventas.descuento_global_pct numeric(7,4) NOT NULL DEFAULT 0` + `ck_ventas_descuento_global_rango (0 <= x <= 100)` (ver §10). `downgrade` elimina el check, la columna y el permiso (con sus asignaciones a roles).
 
 ### FASE 2 — compras, traslados, conteos, documentos soporte (14 tablas)
 | Schema | Tablas |

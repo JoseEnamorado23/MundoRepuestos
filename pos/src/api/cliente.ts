@@ -1,7 +1,7 @@
 // Cliente de la API tipado con openapi-fetch. Los tipos salen de `schema.d.ts`, generado con `npm run api:gen`.
 import createClient, { type Middleware } from 'openapi-fetch'
 import { ApiError, ErrorRed, type Problema } from '@/lib/errores'
-import type { components, paths } from './schema'
+import type { components, paths } from '@mundo/api-client'
 
 export type S = components['schemas']
 

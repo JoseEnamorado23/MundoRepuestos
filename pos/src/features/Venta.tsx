@@ -43,7 +43,7 @@ export function Venta() {
   const sonido = useConfig((s) => s.sonido)
   const puedeCambiarPrecio = useSesion((s) => s.tiene('pos.cambiar_precio'))
   // «Modo vendedor»: sin el permiso de manejar turno (cobrar), el botón de cobro se reemplaza por «Enviar a caja».
-  const puedeCobrar = useSesion((s) => s.tiene('cajas.turno.abrir'))
+  const puedeCobrar = useSesion((s) => s.tiene('pos.cobrar'))
   const pendiente = useIntentoVenta((s) => s.pendiente)
   const esperas = useEsperas(true)
   const { data: salud, isError: sinServidor } = useSalud()

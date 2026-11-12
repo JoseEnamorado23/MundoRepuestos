@@ -386,7 +386,7 @@ def test_vendedor_deja_la_venta_en_espera_y_otra_caja_la_cobra(mundo, conn, db, 
     assert r.status_code == 201, r.text
     assert r.json()["vendedor_id"] == str(pm.vendedor.id) and r.json()["cajero_id"] is None
     assert vendedor.post("/pos/turnos", json={"base_efectivo": "0"}).status_code == 403
-    assert vendedor.vender([linea(pid, "2")], [efectivo(20000)]).status_code == 422  # sin turno
+    assert vendedor.vender([linea(pid, "2")], [efectivo(20000)]).status_code == 403  # sin pos.cobrar
     # otra caja de la sede la ve y la retoma
     cajero2 = Cliente(client, pm2, "222222")
     cajero2.abrir_turno("50000")

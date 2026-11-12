@@ -57,6 +57,7 @@ export const useConfig = create<Estado>((set, get) => ({
   async cargar() {
     const p = leerJson<Preferencias>(CLAVE, PREFERENCIAS_POR_DEFECTO)
     const impresora = { ...IMPRESORA_POR_DEFECTO, ...p.impresora }
+    if (impresora.tipo === 'ninguna') impresora.tipo = 'vista_previa' // valor antiguo
     let tokenDispositivo: string | null = null
     try {
       tokenDispositivo = await leerSecreto(SECRETO_DISPOSITIVO)

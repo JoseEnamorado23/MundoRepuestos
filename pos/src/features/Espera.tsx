@@ -38,7 +38,7 @@ export function useEsperas(activo = true) {
  */
 export function VigilanteEspera() {
   const sesion = useSesion((s) => s.sesion)
-  const cobra = useSesion((s) => s.tiene('cajas.turno.abrir'))
+  const cobra = useSesion((s) => s.tiene('pos.cobrar'))
   const sonido = useConfig((s) => s.sonido)
   const avisar = useAvisos((s) => s.avisar)
   const { data } = useEsperas(!!sesion)
@@ -183,6 +183,7 @@ export function EsperaDialog({ abierto, onCerrar }: { abierto: boolean; onCerrar
       intento.reiniciar()
       setARetomar(null)
       avisar(`Venta retomada${e.notas ? `: ${e.notas}` : ''}.`, 'ok')
+      if (Number(venta.descuento_global_pct ?? 0) > 0) avisar('El descuento global se aplicó a cada línea.', 'info')
       onCerrar()
     },
     onError: (e) => setFallo(mensajeHumano(e)),

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.core.base import uuid7
 from app.core.dinero import r2
@@ -30,8 +30,10 @@ from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNego
 from app.core.utiles import snapshot
 from app.modules.auditoria.servicios import registrar_accion
 from app.modules.cajas import turnos as svc_turnos
+from app.modules.cajas.models import Caja
 from app.modules.cajas.politicas_pos import aplicar_politica
 from app.modules.catalogo.models import Producto
+from app.modules.identidad.models import Empleado
 from app.modules.inventario import servicios as inv
 from app.modules.inventario.models import Bodega
 from app.modules.referencia.models import MedioPago
@@ -383,3 +385,24 @@ def detalle_devolucion(db: Session, dev: Devolucion) -> tuple[list[DevolucionIte
         )
     )
     return items, pagos
+
+
+def consulta_devoluciones(sede_id: uuid.UUID, *, desde=None, hasta=None, venta_id: uuid.UUID | None = None):
+    """(Devolucion, código de caja y nº interno de la venta, motivo, nombres y apellidos de quien la registró)."""
+    quien = aliased(Empleado)
+    q = (
+        select(Devolucion, Caja.codigo, Venta.numero_interno, MotivoDevolucion.nombre, quien.nombres, quien.apellidos)
+        .join(Venta, Venta.id == Devolucion.venta_id)
+        .outerjoin(Caja, Caja.id == Venta.caja_id)
+        .join(MotivoDevolucion, MotivoDevolucion.id == Devolucion.motivo_id)
+        .outerjoin(quien, quien.id == Devolucion.created_by)
+        .where(Devolucion.sede_id == sede_id, Devolucion.estado == "confirmada")
+        .order_by(Devolucion.confirmada_at.desc(), Devolucion.id.desc())
+    )
+    if desde is not None:
+        q = q.where(Devolucion.confirmada_at >= desde)
+    if hasta is not None:
+        q = q.where(Devolucion.confirmada_at < hasta)
+    if venta_id is not None:
+        q = q.where(Devolucion.venta_id == venta_id)
+    return q

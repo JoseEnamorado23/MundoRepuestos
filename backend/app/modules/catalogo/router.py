@@ -8,17 +8,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.responses import Response as RawResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Actor, Db, requiere_permiso, sede_efectiva
 from app.api.paginacion import Pag, Pagina, aplicar_orden, paginar
 from app.core.errores import NoEncontrado
-from app.modules.catalogo import busqueda, imagenes
+from app.modules.catalogo import busqueda, etiquetas, imagenes
 from app.modules.catalogo import servicios as svc
 from app.modules.catalogo.almacenamiento import get_almacenamiento
 from app.modules.catalogo.models import (
@@ -648,3 +649,28 @@ def producto_por_codigo(codigo: str, db: Db, actor: Ver, sede_id: uuid.UUID | No
     if r is None:
         raise NoEncontrado("No hay un producto con ese código de barras o SKU.", code="producto_no_encontrado")
     return r
+
+
+# ------------------------------------------------------------------------------------------------ etiquetas
+class EtiquetasIn(BaseModel):
+    producto_ids: list[uuid.UUID] = Field(min_length=1, max_length=etiquetas.MAX_PRODUCTOS)
+    formato: Literal["rollo", "carta"] = Field(
+        "rollo", description="'rollo' = 50 x 30 mm, una etiqueta por página; 'carta' = 3 x 8 por hoja"
+    )
+    copias: int = Field(1, ge=1, le=etiquetas.MAX_COPIAS, description="Copias de cada etiqueta")
+
+
+@router.post(
+    "/etiquetas/pdf",
+    response_class=RawResponse,
+    responses={200: {"content": {"application/pdf": {}}}},
+    summary="PDF de etiquetas con código de barras (EAN-13 o Code128), nombre y precio vigente",
+)
+def etiquetas_pdf(datos: EtiquetasIn, db: Db, actor: Ver):
+    sede = sede_efectiva(db, actor, None)
+    pdf = etiquetas.generar_pdf(etiquetas.datos_etiquetas(db, datos.producto_ids, sede), datos.formato, datos.copias)
+    return RawResponse(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="etiquetas-{datos.formato}.pdf"'},
+    )

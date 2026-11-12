@@ -15,6 +15,7 @@ from app.modules.identidad.servicios import permisos_de
 from app.modules.organizacion import configuracion as cfg_sede
 
 dispositivos_router = APIRouter(prefix="/cajas/dispositivos", tags=["cajas"])
+cajas_router = APIRouter(prefix="/cajas", tags=["cajas"])
 pos_router = APIRouter(prefix="/pos", tags=["pos"])
 GestionaDispositivos = Annotated[Actor, Depends(requiere_permiso("cajas.dispositivos.gestionar", canal="backoffice"))]
 
@@ -74,6 +75,26 @@ class AutorizacionOut(BaseModel):
     accion: str
     expira_at: datetime
     supervisor_id: uuid.UUID
+
+
+class CajaOut(BaseModel):
+    id: uuid.UUID
+    sede_id: uuid.UUID
+    sede_nombre: str
+    codigo: str
+    nombre: str
+    activo: bool
+
+
+@cajas_router.get(
+    "", response_model=list[CajaOut], summary="Cajas de las sedes (para registrar dispositivos y filtrar)"
+)
+def listar_cajas(
+    db: Db,
+    actor: Annotated[Actor, Depends(requiere_permiso("ventas.ver", canal="backoffice"))],
+    sede_id: Annotated[uuid.UUID | None, Query()] = None,
+):
+    return svc.listar_cajas(db, sede_id)
 
 
 # ---------------------------------------------------------------------------------- dispositivos

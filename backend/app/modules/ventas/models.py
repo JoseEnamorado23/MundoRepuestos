@@ -45,6 +45,7 @@ class Venta(Base, Mutable):
         ),
         CheckConstraint("estado <> 'confirmada' OR canal <> 'pos' OR cajero_id IS NOT NULL", name="confirmada_cajero"),
         CheckConstraint("subtotal >= 0 AND descuento_total >= 0 AND impuesto_total >= 0", name="montos_no_negativos"),
+        CheckConstraint("descuento_global_pct BETWEEN 0 AND 100", name="descuento_global_rango"),
         CheckConstraint("tipo_documento_fiscal_codigo IN ('FE','POS_E')", name="tipo_documento"),
         Index(
             "uq_ventas_numero_interno",
@@ -93,6 +94,9 @@ class Venta(Base, Mutable):
     total = mapped_column(DINERO(), nullable=False, server_default="0")
     moneda: Mapped[str] = txt(server_default="COP")
     placa_vehiculo: Mapped[str | None] = txt(null=True)
+    # 0013: % de descuento global con que se armó el carrito (ya repartido en el descuento de cada línea). Solo informa:
+    # permite avisar al retomar una venta en espera que el descuento global se aplicó a cada línea.
+    descuento_global_pct = mapped_column(PCT(), nullable=False, server_default="0")
     confirmada_at: Mapped[datetime | None] = ts()
     notas: Mapped[str | None] = txt(null=True)
 

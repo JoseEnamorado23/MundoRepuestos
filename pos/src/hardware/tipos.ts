@@ -2,7 +2,9 @@
 // HardwareTauri (ESC/POS por Rust) y HardwareNavegador (vista previa HTML + window.print).
 import type { Tirilla } from './tirilla'
 
-export type TipoImpresora = 'ninguna' | 'red' | 'windows'
+/** `vista_previa` = «Vista previa / PDF»: muestra la tirilla en pantalla y permite guardarla como PDF (es la opción por
+ *  defecto si no hay impresora). `ninguna` es el valor antiguo: se trata igual que `vista_previa`. */
+export type TipoImpresora = 'vista_previa' | 'ninguna' | 'red' | 'windows'
 
 export interface ConfigImpresora {
   tipo: TipoImpresora
@@ -16,7 +18,7 @@ export interface ConfigImpresora {
 }
 
 export const IMPRESORA_POR_DEFECTO: ConfigImpresora = {
-  tipo: 'ninguna',
+  tipo: 'vista_previa',
   destino: '',
   ancho: 80,
   sinTildes: false,

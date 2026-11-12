@@ -12,14 +12,16 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.api.deps import Actor, Db, persistir_si_falla, requiere_permiso, sede_efectiva
+from app.api.paginacion import Pag, Pagina, paginar
 from app.aplicacion import turnos as uc
 from app.core.errores import PermisoDenegado, ReglaNegocio
-from app.modules.cajas.models import Caja, MotivoMovimientoCaja
+from app.modules.cajas.models import Caja, MotivoMovimientoCaja, Turno
+from app.modules.identidad.models import Empleado
 from app.modules.organizacion.models import Empresa, Sede
 
 router = APIRouter(prefix="/pos", tags=["turnos"])
@@ -242,6 +244,20 @@ def listar_movimientos(db: Db, actor: PuedeMover):
     ]
 
 
+class MedioUsadoOut(BaseModel):
+    codigo: str
+    nombre: str | None = None
+
+
+@router.get(
+    "/turnos/actual/medios-usados",
+    response_model=list[MedioUsadoOut],
+    summary="Medios de pago con movimientos en el turno (SIN montos): el cierre exige declarar cada uno",
+)
+def medios_usados(db: Db, actor: PuedeCerrar):
+    return [MedioUsadoOut(codigo=c, nombre=n) for c, n in uc.medios_con_movimiento(db, actor)]
+
+
 @router.post(
     "/turnos/actual/cierre",
     response_model=InformeCierreOut,
@@ -275,6 +291,81 @@ def _sede_del_turno(db, actor: Actor):
 )
 def informe_cierre(turno_id: uuid.UUID, db: Db, actor: PuedeVer):
     return uc.informe_cierre(db, turno_id, _sede_del_turno(db, actor))
+
+
+class TurnoResumenOut(BaseModel):
+    id: uuid.UUID
+    caja_id: uuid.UUID
+    caja_codigo: str
+    caja_nombre: str
+    estado: str
+    cajero: str
+    abierto_at: datetime
+    cerrado_at: datetime | None
+    base_efectivo: Dinero
+    # solo con el turno CERRADO (conteo ciego: un turno abierto no revela lo esperado)
+    efectivo_esperado: Dinero | None
+    efectivo_contado: Dinero | None
+    diferencia: Dinero | None
+    cierre_forzado: bool
+
+
+@forzado_router.get(
+    "",
+    response_model=Pagina[TurnoResumenOut],
+    summary="Turnos de la sede (más recientes primero); lo esperado y la diferencia solo de los cerrados",
+)
+def listar_turnos(
+    db: Db,
+    actor: PuedeVer,
+    pag: Pag,
+    estado: Annotated[Literal["abierto", "cerrado"] | None, Query()] = None,
+    caja_id: Annotated[uuid.UUID | None, Query()] = None,
+    desde: Annotated[datetime | None, Query(description="Abiertos desde (inclusive)")] = None,
+    hasta: Annotated[datetime | None, Query(description="Abiertos hasta (exclusive)")] = None,
+    con_diferencia: Annotated[bool, Query(description="Solo cerrados con diferencia distinta de cero")] = False,
+    sede_id: Annotated[uuid.UUID | None, Query()] = None,
+):
+    sede = sede_efectiva(db, actor, sede_id)
+    q = (
+        select(Turno, Caja.codigo, Caja.nombre, Empleado.nombres, Empleado.apellidos)
+        .join(Caja, Caja.id == Turno.caja_id)
+        .join(Empleado, Empleado.id == Turno.abierto_por_id)
+        .where(Caja.sede_id == sede)
+        .order_by(Turno.abierto_at.desc(), Turno.id.desc())
+    )
+    if estado:
+        q = q.where(Turno.estado == estado)
+    if caja_id:
+        q = q.where(Turno.caja_id == caja_id)
+    if desde:
+        q = q.where(Turno.abierto_at >= desde)
+    if hasta:
+        q = q.where(Turno.abierto_at < hasta)
+    if con_diferencia:
+        q = q.where(Turno.estado == "cerrado", Turno.diferencia != 0)
+    filas, total = paginar(db, q, pag, scalars=False)
+    items = []
+    for t, cod, cnom, nom, ape in filas:
+        cerrado = t.estado == "cerrado"
+        items.append(
+            TurnoResumenOut(
+                id=t.id,
+                caja_id=t.caja_id,
+                caja_codigo=cod,
+                caja_nombre=cnom,
+                estado=t.estado,
+                cajero=f"{nom} {ape}",
+                abierto_at=t.abierto_at,
+                cerrado_at=t.cerrado_at,
+                base_efectivo=t.base_efectivo,
+                efectivo_esperado=t.efectivo_esperado if cerrado else None,
+                efectivo_contado=t.efectivo_contado if cerrado else None,
+                diferencia=t.diferencia if cerrado else None,
+                cierre_forzado=t.cierre_forzado,
+            )
+        )
+    return Pagina[TurnoResumenOut](items=items, total=total, limit=pag.limit, offset=pag.offset)
 
 
 @forzado_router.post(

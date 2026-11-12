@@ -9,10 +9,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "api:gen": "node scripts/api-gen.mjs",
+    "api:gen": "npm run gen -w @mundo/api-client",
     "tauri": "tauri"
   },
   "dependencies": {
+    "@mundo/api-client": "*",
+    "@mundo/ui": "*",
     "@point-of-sale/receipt-printer-encoder": "^4.0.1",
     "@radix-ui/react-dialog": "^1.3.1",
     "@radix-ui/react-label": "^2.1.17",
