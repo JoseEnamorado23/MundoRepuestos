@@ -1091,9 +1091,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Cerrar Turno Api V1 Pos Turnos Actual Cierre Post"
+                  "$ref": "#/components/schemas/InformeCierreOut"
                 }
               }
             }
@@ -1146,9 +1144,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Informe Cierre Api V1 Pos Turnos  Turno Id  Informe Cierre Get"
+                  "$ref": "#/components/schemas/InformeCierreOut"
                 }
               }
             }
@@ -1236,9 +1232,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Cierre Forzado Api V1 Cajas Turnos  Turno Id  Cierre Forzado Post"
+                  "$ref": "#/components/schemas/InformeCierreOut"
                 }
               }
             }
@@ -1518,7 +1512,7 @@
         "tags": [
           "ventas"
         ],
-        "summary": "Ventas en espera de la sede (se retoman en cualquier caja)",
+        "summary": "Ventas en espera de la sede (se retoman en cualquier caja): nota, vendedor, total y vencimiento",
         "operationId": "listar_espera_api_v1_pos_ventas_espera_get",
         "security": [
           {
@@ -1547,7 +1541,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VentaResumenOut"
+                    "$ref": "#/components/schemas/EsperaResumenOut"
                   },
                   "title": "Response Listar Espera Api V1 Pos Ventas Espera Get"
                 }
@@ -10923,6 +10917,105 @@
         ],
         "title": "EsperaIn"
       },
+      "EsperaResumenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "vendedor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendedor Id"
+          },
+          "vendedor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendedor"
+          },
+          "tercero_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tercero Id"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "num_lineas": {
+            "type": "integer",
+            "title": "Num Lineas"
+          },
+          "total": {
+            "type": "string",
+            "title": "Total"
+          },
+          "creada_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creada At"
+          },
+          "actualizada_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Actualizada At"
+          },
+          "expira_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expira At",
+            "description": "Cuándo se descarta sola si nadie la toca (ventas.espera_expira_horas)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "notas",
+          "vendedor_id",
+          "vendedor",
+          "tercero_id",
+          "cliente",
+          "num_lineas",
+          "total",
+          "creada_at",
+          "actualizada_at",
+          "expira_at"
+        ],
+        "title": "EsperaResumenOut",
+        "description": "Una venta en espera de la sede, lista para elegir en el POS."
+      },
       "EstadoFiscalOut": {
         "properties": {
           "documento_id": {
@@ -11842,6 +11935,390 @@
         ],
         "title": "ImpuestoOut"
       },
+      "InformeArqueo": {
+        "properties": {
+          "medio_pago_codigo": {
+            "type": "string",
+            "title": "Medio Pago Codigo"
+          },
+          "medio_pago": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medio Pago"
+          },
+          "esperado": {
+            "type": "string",
+            "title": "Esperado"
+          },
+          "contado": {
+            "type": "string",
+            "title": "Contado"
+          },
+          "diferencia": {
+            "type": "string",
+            "title": "Diferencia"
+          },
+          "observacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medio_pago_codigo",
+          "medio_pago",
+          "esperado",
+          "contado",
+          "diferencia",
+          "observacion"
+        ],
+        "title": "InformeArqueo"
+      },
+      "InformeCaja": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "codigo",
+          "nombre"
+        ],
+        "title": "InformeCaja"
+      },
+      "InformeCierreOut": {
+        "properties": {
+          "empresa": {
+            "$ref": "#/components/schemas/InformeEmpresa"
+          },
+          "sede": {
+            "$ref": "#/components/schemas/InformeSede"
+          },
+          "caja": {
+            "$ref": "#/components/schemas/InformeCaja"
+          },
+          "turno": {
+            "$ref": "#/components/schemas/InformeTurno"
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/InformeResumen"
+          },
+          "efectivo": {
+            "$ref": "#/components/schemas/InformeEfectivo"
+          },
+          "arqueos": {
+            "items": {
+              "$ref": "#/components/schemas/InformeArqueo"
+            },
+            "type": "array",
+            "title": "Arqueos"
+          },
+          "diferencia_total": {
+            "type": "string",
+            "title": "Diferencia Total"
+          },
+          "movimientos": {
+            "items": {
+              "$ref": "#/components/schemas/InformeMovimiento"
+            },
+            "type": "array",
+            "title": "Movimientos"
+          },
+          "revision_posterior": {
+            "type": "boolean",
+            "title": "Revision Posterior",
+            "description": "La diferencia de arqueo quedó en revisión posterior"
+          }
+        },
+        "type": "object",
+        "required": [
+          "empresa",
+          "sede",
+          "caja",
+          "turno",
+          "resumen",
+          "efectivo",
+          "arqueos",
+          "diferencia_total",
+          "movimientos",
+          "revision_posterior"
+        ],
+        "title": "InformeCierreOut",
+        "description": "Informe del turno CERRADO (con lo esperado, ahora sí): listo para mostrar e imprimir."
+      },
+      "InformeEfectivo": {
+        "properties": {
+          "base_efectivo": {
+            "type": "string",
+            "title": "Base Efectivo"
+          },
+          "ventas_efectivo": {
+            "type": "string",
+            "title": "Ventas Efectivo"
+          },
+          "ingresos": {
+            "type": "string",
+            "title": "Ingresos"
+          },
+          "retiros": {
+            "type": "string",
+            "title": "Retiros"
+          },
+          "reembolsos_efectivo": {
+            "type": "string",
+            "title": "Reembolsos Efectivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_efectivo",
+          "ventas_efectivo",
+          "ingresos",
+          "retiros",
+          "reembolsos_efectivo"
+        ],
+        "title": "InformeEfectivo"
+      },
+      "InformeEmpresa": {
+        "properties": {
+          "nit": {
+            "type": "string",
+            "title": "Nit"
+          },
+          "razon_social": {
+            "type": "string",
+            "title": "Razon Social"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nit",
+          "razon_social"
+        ],
+        "title": "InformeEmpresa"
+      },
+      "InformeMovimiento": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "valor": {
+            "type": "string",
+            "title": "Valor"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "hora": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Hora"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "valor",
+          "motivo",
+          "descripcion",
+          "hora"
+        ],
+        "title": "InformeMovimiento"
+      },
+      "InformeResumen": {
+        "properties": {
+          "num_ventas": {
+            "type": "integer",
+            "title": "Num Ventas"
+          },
+          "total_ventas": {
+            "type": "string",
+            "title": "Total Ventas"
+          },
+          "num_devoluciones": {
+            "type": "integer",
+            "title": "Num Devoluciones"
+          },
+          "total_devoluciones": {
+            "type": "string",
+            "title": "Total Devoluciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "num_ventas",
+          "total_ventas",
+          "num_devoluciones",
+          "total_devoluciones"
+        ],
+        "title": "InformeResumen"
+      },
+      "InformeSede": {
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre"
+        ],
+        "title": "InformeSede"
+      },
+      "InformeTurno": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "abierto_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Abierto At"
+          },
+          "cerrado_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cerrado At"
+          },
+          "cajero": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cajero"
+          },
+          "cerrado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cerrado Por"
+          },
+          "supervisor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supervisor"
+          },
+          "cierre_forzado": {
+            "type": "boolean",
+            "title": "Cierre Forzado"
+          },
+          "motivo_cierre_forzado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Cierre Forzado"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "tolerancia_diferencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerancia Diferencia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "abierto_at",
+          "cerrado_at",
+          "cajero",
+          "cerrado_por",
+          "supervisor",
+          "cierre_forzado",
+          "motivo_cierre_forzado",
+          "observaciones",
+          "tolerancia_diferencia"
+        ],
+        "title": "InformeTurno"
+      },
       "LineaEntradaIn": {
         "properties": {
           "producto_id": {
@@ -12020,6 +12497,22 @@
           "impuesto_valor": {
             "type": "string",
             "title": "Impuesto Valor"
+          },
+          "cantidad_devuelta": {
+            "type": "string",
+            "title": "Cantidad Devuelta",
+            "default": "0"
+          },
+          "cantidad_devolvible": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Devolvible"
           }
         },
         "type": "object",
@@ -15749,6 +16242,51 @@
           "base_efectivo": {
             "type": "string",
             "title": "Base Efectivo"
+          },
+          "caja_codigo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caja Codigo"
+          },
+          "caja_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caja Nombre"
+          },
+          "sede_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sede Nombre"
+          },
+          "empresa_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empresa Nombre",
+            "description": "Nombre comercial o razón social, para encabezar comprobantes"
           }
         },
         "type": "object",
@@ -17091,6 +17629,30 @@
               }
             ],
             "title": "Confirmada At"
+          },
+          "estado_fiscal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado Fiscal",
+            "description": "Estado de la FE vigente (aceptado, pendiente_envio, rechazado...)"
+          },
+          "numero_fiscal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero Fiscal",
+            "description": "Número completo de la FE cuando ya fue aceptada"
           }
         },
         "type": "object",

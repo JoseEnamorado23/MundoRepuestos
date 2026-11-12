@@ -79,6 +79,13 @@ def _devuelto_previo(db: Session, item_ids: list[uuid.UUID]) -> dict[uuid.UUID, 
     }
 
 
+def devuelto_por_item(db: Session, item_ids: list[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
+    """Cantidad ya devuelta (devoluciones confirmadas) de cada ítem de venta. Los ítems sin devolución no aparecen."""
+    if not item_ids:
+        return {}
+    return {i: d["q"] for i, d in _devuelto_previo(db, item_ids).items()}
+
+
 def _bodega_averias(db: Session, sede_id: uuid.UUID) -> Bodega:
     b = db.scalar(select(Bodega).where(Bodega.sede_id == sede_id, Bodega.tipo == "averias", Bodega.activo.is_(True)))
     if b is None:

@@ -16,6 +16,7 @@ from app.modules.fiscal.models import DocumentoFiscal, ResolucionNumeracion
 from app.modules.identidad.models import Empleado, Tercero
 from app.modules.organizacion.models import Empresa, Sede
 from app.modules.referencia.models import MedioPago
+from app.modules.ventas import devoluciones as svc_dev
 from app.modules.ventas import servicios as svc
 from app.modules.ventas.models import Venta, VentaItem, VentaPago
 
@@ -27,6 +28,8 @@ class VentaDetalle:
     pagos: list[VentaPago]
     documento: DocumentoFiscal | None
     creada: bool = True
+    #: cantidad ya devuelta por ítem de venta (solo ventas confirmadas); lo que no aparece es 0
+    devuelto: dict[uuid.UUID, Decimal] = field(default_factory=dict)
     cambio: Decimal = field(init=False)
 
     def __post_init__(self) -> None:
@@ -35,7 +38,8 @@ class VentaDetalle:
 
 def _detalle(db: Session, venta: Venta, *, creada: bool = True) -> VentaDetalle:
     items, pagos = svc.lineas_y_pagos(db, venta.id)
-    return VentaDetalle(venta, items, pagos, fiscal.fe_vigente_de_venta(db, venta.id), creada)
+    devuelto = svc_dev.devuelto_por_item(db, [i.id for i in items]) if venta.estado == "confirmada" else {}
+    return VentaDetalle(venta, items, pagos, fiscal.fe_vigente_de_venta(db, venta.id), creada, devuelto)
 
 
 def confirmar_venta(db: Session, actor, datos) -> VentaDetalle:
@@ -45,6 +49,20 @@ def confirmar_venta(db: Session, actor, datos) -> VentaDetalle:
         return _detalle(db, r.venta, creada=False)
     doc = fiscal.crear_fe_de_venta(db, r.venta, r.items, r.pagos, r.tercero, actor.empleado.id)
     return VentaDetalle(r.venta, r.items, r.pagos, doc, True)
+
+
+def estados_fiscales(db: Session, venta_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str | None]]:
+    """(estado, número completo) de la FE vigente de cada venta, en UNA consulta (para listados)."""
+    if not venta_ids:
+        return {}
+    docs = db.scalars(
+        select(DocumentoFiscal).where(
+            DocumentoFiscal.venta_id.in_(venta_ids),
+            DocumentoFiscal.vigente.is_(True),
+            DocumentoFiscal.tipo_documento_codigo.in_(("FE", "POS_E")),
+        )
+    )
+    return {d.venta_id: (d.estado, d.numero_completo) for d in docs}
 
 
 def suspender_venta(db: Session, actor, datos) -> VentaDetalle:

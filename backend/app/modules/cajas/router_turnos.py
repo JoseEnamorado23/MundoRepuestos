@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -19,7 +19,8 @@ from sqlalchemy import select
 from app.api.deps import Actor, Db, persistir_si_falla, requiere_permiso, sede_efectiva
 from app.aplicacion import turnos as uc
 from app.core.errores import PermisoDenegado, ReglaNegocio
-from app.modules.cajas.models import MotivoMovimientoCaja
+from app.modules.cajas.models import Caja, MotivoMovimientoCaja
+from app.modules.organizacion.models import Empresa, Sede
 
 router = APIRouter(prefix="/pos", tags=["turnos"])
 forzado_router = APIRouter(prefix="/cajas/turnos", tags=["turnos"])
@@ -44,6 +45,10 @@ class TurnoOut(BaseModel):
     abierto_por_id: uuid.UUID
     abierto_at: datetime
     base_efectivo: Dinero
+    caja_codigo: str | None = None
+    caja_nombre: str | None = None
+    sede_nombre: str | None = None
+    empresa_nombre: str | None = Field(None, description="Nombre comercial o razón social, para encabezar comprobantes")
 
 
 class MovimientoIn(BaseModel):
@@ -85,6 +90,82 @@ class CierreForzadoIn(BaseModel):
     )
 
 
+class InformeEmpresa(BaseModel):
+    nit: str
+    razon_social: str
+
+
+class InformeSede(BaseModel):
+    codigo: str
+    nombre: str
+
+
+class InformeCaja(BaseModel):
+    id: uuid.UUID
+    codigo: str
+    nombre: str
+
+
+class InformeTurno(BaseModel):
+    id: uuid.UUID
+    abierto_at: datetime
+    cerrado_at: datetime | None
+    cajero: str | None
+    cerrado_por: str | None
+    supervisor: str | None
+    cierre_forzado: bool
+    motivo_cierre_forzado: str | None
+    observaciones: str | None
+    tolerancia_diferencia: Dinero | None
+
+
+class InformeResumen(BaseModel):
+    num_ventas: int
+    total_ventas: Dinero
+    num_devoluciones: int
+    total_devoluciones: Dinero
+
+
+class InformeEfectivo(BaseModel):
+    base_efectivo: Dinero
+    ventas_efectivo: Dinero
+    ingresos: Dinero
+    retiros: Dinero
+    reembolsos_efectivo: Dinero
+
+
+class InformeArqueo(BaseModel):
+    medio_pago_codigo: str
+    medio_pago: str | None
+    esperado: Dinero
+    contado: Dinero
+    diferencia: Dinero
+    observacion: str | None
+
+
+class InformeMovimiento(BaseModel):
+    tipo: str
+    valor: Dinero
+    motivo: str
+    descripcion: str | None
+    hora: datetime
+
+
+class InformeCierreOut(BaseModel):
+    """Informe del turno CERRADO (con lo esperado, ahora sí): listo para mostrar e imprimir."""
+
+    empresa: InformeEmpresa
+    sede: InformeSede
+    caja: InformeCaja
+    turno: InformeTurno
+    resumen: InformeResumen
+    efectivo: InformeEfectivo
+    arqueos: list[InformeArqueo]
+    diferencia_total: Dinero
+    movimientos: list[InformeMovimiento]
+    revision_posterior: bool = Field(description="La diferencia de arqueo quedó en revisión posterior")
+
+
 def _conteo(items: list[ConteoIn] | None) -> dict[str, Decimal] | None:
     if items is None:
         return None
@@ -96,11 +177,25 @@ def _conteo(items: list[ConteoIn] | None) -> dict[str, Decimal] | None:
     return d
 
 
+def _turno_out(db, turno) -> TurnoOut:
+    caja = db.get(Caja, turno.caja_id)
+    sede = db.get(Sede, caja.sede_id)
+    empresa = db.get(Empresa, sede.empresa_id)
+    return TurnoOut.model_validate(turno).model_copy(
+        update={
+            "caja_codigo": caja.codigo,
+            "caja_nombre": caja.nombre,
+            "sede_nombre": sede.nombre,
+            "empresa_nombre": empresa.nombre_comercial or empresa.razon_social,
+        }
+    )
+
+
 @router.post(
     "/turnos", response_model=TurnoOut, status_code=201, summary="Abre el turno de la caja de este dispositivo"
 )
 def abrir_turno(datos: AbrirTurnoIn, db: Db, actor: PuedeAbrir):
-    return uc.abrir_turno(db, actor, datos.base_efectivo)
+    return _turno_out(db, uc.abrir_turno(db, actor, datos.base_efectivo))
 
 
 @router.get(
@@ -109,7 +204,7 @@ def abrir_turno(datos: AbrirTurnoIn, db: Db, actor: PuedeAbrir):
     summary="Turno abierto de la caja (sin esperados: conteo ciego)",
 )
 def turno_actual(db: Db, actor: PuedeAbrir):
-    return uc.turno_actual(db, actor)
+    return _turno_out(db, uc.turno_actual(db, actor))
 
 
 @router.post(
@@ -149,7 +244,7 @@ def listar_movimientos(db: Db, actor: PuedeMover):
 
 @router.post(
     "/turnos/actual/cierre",
-    response_model=dict[str, Any],
+    response_model=InformeCierreOut,
     summary="Cierra el turno con CONTEO CIEGO; devuelve el informe de cierre (con lo esperado)",
 )
 def cerrar_turno(datos: CierreIn, db: Db, actor: PuedeCerrar):
@@ -175,7 +270,7 @@ def _sede_del_turno(db, actor: Actor):
 
 @router.get(
     "/turnos/{turno_id}/informe-cierre",
-    response_model=dict[str, Any],
+    response_model=InformeCierreOut,
     summary="Informe de cierre del turno (JSON listo para imprimir; solo turnos cerrados)",
 )
 def informe_cierre(turno_id: uuid.UUID, db: Db, actor: PuedeVer):
@@ -184,7 +279,7 @@ def informe_cierre(turno_id: uuid.UUID, db: Db, actor: PuedeVer):
 
 @forzado_router.post(
     "/{turno_id}/cierre-forzado",
-    response_model=dict[str, Any],
+    response_model=InformeCierreOut,
     summary="Cierre forzado de un turno abandonado por un supervisor (cajas.cierre_forzado)",
 )
 def cierre_forzado(turno_id: uuid.UUID, datos: CierreForzadoIn, db: Db, actor: PuedeForzar):

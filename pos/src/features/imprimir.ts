@@ -19,3 +19,9 @@ export async function abrirCajonSiHayEfectivo(hayEfectivo: boolean): Promise<voi
   const cfg = useConfig.getState().impresora
   if (hayEfectivo && cfg.abrirCajon) await hardware.abrirCajon(cfg)
 }
+
+/** Imprime una tirilla ya armada (devolución, movimiento de caja, informe de cierre). */
+export async function imprimirTirilla(t: import('@/hardware/tirilla').Tirilla): Promise<void> {
+  const cfg = useConfig.getState().impresora
+  await hardware.imprimir(t, cfg)
+}

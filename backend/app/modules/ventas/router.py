@@ -6,6 +6,7 @@ Los routers solo validan la entrada, llaman al caso de uso (`app.aplicacion`) y 
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -27,7 +28,9 @@ from app.modules.ventas.schemas import (
     DevolucionOut,
     DocumentoResumenOut,
     EsperaIn,
+    EsperaResumenOut,
     EstadoFiscalVentaOut,
+    LineaOut,
     TerceroOut,
     TerceroRapidoIn,
     TicketOut,
@@ -53,10 +56,18 @@ def _doc(doc) -> DocumentoResumenOut | None:
 
 def _venta_out(d: VentaDetalle, repetida: bool = False) -> VentaOut:
     v = d.venta
+    lineas = []
+    for it in d.items:
+        dev = d.devuelto.get(it.id, Decimal("0"))
+        lineas.append(
+            LineaOut.model_validate(it, from_attributes=True).model_copy(
+                update={"cantidad_devuelta": dev, "cantidad_devolvible": max(it.cantidad - dev, Decimal("0"))}
+            )
+        )
     return VentaOut.model_validate(
         {
             **{c: getattr(v, c) for c in VentaOut.model_fields if hasattr(v, c) and c not in ("lineas", "pagos")},
-            "lineas": d.items,
+            "lineas": lineas,
             "pagos": d.pagos,
             "cambio": d.cambio,
             "documento_fiscal": _doc(d.documento),
@@ -66,9 +77,19 @@ def _venta_out(d: VentaDetalle, repetida: bool = False) -> VentaOut:
     )
 
 
-def _resumen(v, cliente: str | None = None) -> VentaResumenOut:
+def _resumen(v, cliente: str | None = None, fiscal: tuple[str, str | None] | None = None) -> VentaResumenOut:
+    estado, numero = fiscal if fiscal else (None, None)
     return VentaResumenOut.model_validate(
-        {**{c: getattr(v, c) for c in VentaResumenOut.model_fields if c != "cliente"}, "cliente": cliente}
+        {
+            **{
+                c: getattr(v, c)
+                for c in VentaResumenOut.model_fields
+                if c not in ("cliente", "estado_fiscal", "numero_fiscal")
+            },
+            "cliente": cliente,
+            "estado_fiscal": estado,
+            "numero_fiscal": numero,
+        }
     )
 
 
@@ -121,8 +142,12 @@ def listar_ventas(
         db, sede, turno_id=turno_id, q=q, caja_id=caja_id, vendedor_id=vendedor_id, cajero_id=cajero_id
     )
     filas, total = paginar(db, consulta, pag, scalars=False)
+    fiscales = uc.estados_fiscales(db, [v.id for v, _ in filas])
     return Pagina[VentaResumenOut](
-        items=[_resumen(v, cli) for v, cli in filas], total=total, limit=pag.limit, offset=pag.offset
+        items=[_resumen(v, cli, fiscales.get(v.id)) for v, cli in filas],
+        total=total,
+        limit=pag.limit,
+        offset=pag.offset,
     )
 
 
@@ -139,15 +164,15 @@ def suspender(datos: EsperaIn, db: Db, actor: Vende) -> VentaOut:
 
 @router.get(
     "/ventas/espera",
-    response_model=list[VentaResumenOut],
-    summary="Ventas en espera de la sede (se retoman en cualquier caja)",
+    response_model=list[EsperaResumenOut],
+    summary="Ventas en espera de la sede (se retoman en cualquier caja): nota, vendedor, total y vencimiento",
 )
 def listar_espera(
     db: Db,
     actor: Vende,
     solo_mias: Annotated[bool, Query(description="Solo las que armé yo (vendedor)")] = False,
 ):
-    return [_resumen(v) for v in svc.listar_espera(db, actor.pos, solo_mias=solo_mias)]
+    return svc.resumen_espera(db, actor.pos, solo_mias=solo_mias)
 
 
 @router.get(

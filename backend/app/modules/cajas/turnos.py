@@ -30,6 +30,7 @@ from app.core.dinero import r2
 from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNegocio
 from app.core.utiles import snapshot
 from app.modules.auditoria import revisiones
+from app.modules.auditoria.models import Revision
 from app.modules.auditoria.servicios import registrar_accion
 from app.modules.cajas.models import ArqueoTurno, Caja, MotivoMovimientoCaja, MovimientoCaja, Turno
 from app.modules.cajas.politicas_pos import aplicar_politica
@@ -511,6 +512,13 @@ def informe_cierre(db: Session, turno_id: uuid.UUID, tot: TotalesTurno) -> dict:
             for a in arqueos
         ],
         "diferencia_total": sum((a.diferencia for a in arqueos), CERO),
+        # ¿la diferencia de arqueo quedó registrada para revisión posterior? (política `diferencia_arqueo`)
+        "revision_posterior": db.scalar(
+            select(func.count())
+            .select_from(Revision)
+            .where(Revision.accion == "diferencia_arqueo", Revision.entidad_id == turno.id)
+        )
+        > 0,
         "movimientos": [
             {"tipo": m.tipo, "valor": m.valor, "motivo": c, "descripcion": m.descripcion, "hora": m.created_at}
             for m, c in listar_movimientos(db, turno.id)

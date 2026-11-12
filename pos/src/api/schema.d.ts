@@ -440,7 +440,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ventas en espera de la sede (se retoman en cualquier caja) */
+        /** Ventas en espera de la sede (se retoman en cualquier caja): nota, vendedor, total y vencimiento */
         get: operations["listar_espera_api_v1_pos_ventas_espera_get"];
         put?: never;
         /** Suspende un carrito (sin inventario ni numeración; no exige turno abierto) */
@@ -2780,6 +2780,50 @@ export interface components {
             lineas: components["schemas"]["LineaIn"][];
         };
         /**
+         * EsperaResumenOut
+         * @description Una venta en espera de la sede, lista para elegir en el POS.
+         */
+        EsperaResumenOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notas */
+            notas: string | null;
+            /** Vendedor Id */
+            vendedor_id: string | null;
+            /** Vendedor */
+            vendedor: string | null;
+            /**
+             * Tercero Id
+             * Format: uuid
+             */
+            tercero_id: string;
+            /** Cliente */
+            cliente: string | null;
+            /** Num Lineas */
+            num_lineas: number;
+            /** Total */
+            total: string;
+            /**
+             * Creada At
+             * Format: date-time
+             */
+            creada_at: string;
+            /**
+             * Actualizada At
+             * Format: date-time
+             */
+            actualizada_at: string;
+            /**
+             * Expira At
+             * Format: date-time
+             * @description Cuándo se descarta sola si nadie la toca (ventas.espera_expira_horas)
+             */
+            expira_at: string;
+        };
+        /**
          * EstadoFiscalOut
          * @description Estado de la FE de una venta. `definitivo=true` ⇒ el POS deja de consultar.
          */
@@ -3101,6 +3145,139 @@ export interface components {
             /** Activo */
             activo: boolean;
         };
+        /** InformeArqueo */
+        InformeArqueo: {
+            /** Medio Pago Codigo */
+            medio_pago_codigo: string;
+            /** Medio Pago */
+            medio_pago: string | null;
+            /** Esperado */
+            esperado: string;
+            /** Contado */
+            contado: string;
+            /** Diferencia */
+            diferencia: string;
+            /** Observacion */
+            observacion: string | null;
+        };
+        /** InformeCaja */
+        InformeCaja: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+        };
+        /**
+         * InformeCierreOut
+         * @description Informe del turno CERRADO (con lo esperado, ahora sí): listo para mostrar e imprimir.
+         */
+        InformeCierreOut: {
+            empresa: components["schemas"]["InformeEmpresa"];
+            sede: components["schemas"]["InformeSede"];
+            caja: components["schemas"]["InformeCaja"];
+            turno: components["schemas"]["InformeTurno"];
+            resumen: components["schemas"]["InformeResumen"];
+            efectivo: components["schemas"]["InformeEfectivo"];
+            /** Arqueos */
+            arqueos: components["schemas"]["InformeArqueo"][];
+            /** Diferencia Total */
+            diferencia_total: string;
+            /** Movimientos */
+            movimientos: components["schemas"]["InformeMovimiento"][];
+            /**
+             * Revision Posterior
+             * @description La diferencia de arqueo quedó en revisión posterior
+             */
+            revision_posterior: boolean;
+        };
+        /** InformeEfectivo */
+        InformeEfectivo: {
+            /** Base Efectivo */
+            base_efectivo: string;
+            /** Ventas Efectivo */
+            ventas_efectivo: string;
+            /** Ingresos */
+            ingresos: string;
+            /** Retiros */
+            retiros: string;
+            /** Reembolsos Efectivo */
+            reembolsos_efectivo: string;
+        };
+        /** InformeEmpresa */
+        InformeEmpresa: {
+            /** Nit */
+            nit: string;
+            /** Razon Social */
+            razon_social: string;
+        };
+        /** InformeMovimiento */
+        InformeMovimiento: {
+            /** Tipo */
+            tipo: string;
+            /** Valor */
+            valor: string;
+            /** Motivo */
+            motivo: string;
+            /** Descripcion */
+            descripcion: string | null;
+            /**
+             * Hora
+             * Format: date-time
+             */
+            hora: string;
+        };
+        /** InformeResumen */
+        InformeResumen: {
+            /** Num Ventas */
+            num_ventas: number;
+            /** Total Ventas */
+            total_ventas: string;
+            /** Num Devoluciones */
+            num_devoluciones: number;
+            /** Total Devoluciones */
+            total_devoluciones: string;
+        };
+        /** InformeSede */
+        InformeSede: {
+            /** Codigo */
+            codigo: string;
+            /** Nombre */
+            nombre: string;
+        };
+        /** InformeTurno */
+        InformeTurno: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Abierto At
+             * Format: date-time
+             */
+            abierto_at: string;
+            /** Cerrado At */
+            cerrado_at: string | null;
+            /** Cajero */
+            cajero: string | null;
+            /** Cerrado Por */
+            cerrado_por: string | null;
+            /** Supervisor */
+            supervisor: string | null;
+            /** Cierre Forzado */
+            cierre_forzado: boolean;
+            /** Motivo Cierre Forzado */
+            motivo_cierre_forzado: string | null;
+            /** Observaciones */
+            observaciones: string | null;
+            /** Tolerancia Diferencia */
+            tolerancia_diferencia: string | null;
+        };
         /** LineaEntradaIn */
         LineaEntradaIn: {
             /**
@@ -3178,6 +3355,13 @@ export interface components {
             base_gravable: string;
             /** Impuesto Valor */
             impuesto_valor: string;
+            /**
+             * Cantidad Devuelta
+             * @default 0
+             */
+            cantidad_devuelta: string;
+            /** Cantidad Devolvible */
+            cantidad_devolvible?: string | null;
         };
         /** LoginIn */
         LoginIn: {
@@ -4444,6 +4628,17 @@ export interface components {
             abierto_at: string;
             /** Base Efectivo */
             base_efectivo: string;
+            /** Caja Codigo */
+            caja_codigo?: string | null;
+            /** Caja Nombre */
+            caja_nombre?: string | null;
+            /** Sede Nombre */
+            sede_nombre?: string | null;
+            /**
+             * Empresa Nombre
+             * @description Nombre comercial o razón social, para encabezar comprobantes
+             */
+            empresa_nombre?: string | null;
         };
         /** UbicacionIn */
         UbicacionIn: {
@@ -4844,6 +5039,16 @@ export interface components {
             total: string;
             /** Confirmada At */
             confirmada_at: string | null;
+            /**
+             * Estado Fiscal
+             * @description Estado de la FE vigente (aceptado, pendiente_envio, rechazado...)
+             */
+            estado_fiscal?: string | null;
+            /**
+             * Numero Fiscal
+             * @description Número completo de la FE cuando ya fue aceptada
+             */
+            numero_fiscal?: string | null;
         };
         /** Pagina[SolicitudOut] */
         app__api__paginacion__Pagina_SolicitudOut___1: {
@@ -5785,9 +5990,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["InformeCierreOut"];
                 };
             };
             /** @description Validation Error */
@@ -5818,9 +6021,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["InformeCierreOut"];
                 };
             };
             /** @description Validation Error */
@@ -5875,9 +6076,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["InformeCierreOut"];
                 };
             };
             /** @description Validation Error */
@@ -5987,7 +6186,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VentaResumenOut"][];
+                    "application/json": components["schemas"]["EsperaResumenOut"][];
                 };
             };
             /** @description Validation Error */

@@ -304,3 +304,27 @@ def test_consulta_de_ventas_y_ticket(conn, db, pos):
     assert t["venta"]["codigo_barras"] == t["venta"]["numero_ticket"]
     assert t["venta"]["codigo_barras"].isascii() and t["venta"]["numero_interno"] == 1
     assert D(t["totales"]["total"]) == D("20000") and f.hoy()
+
+
+def test_el_precio_de_prueba_no_depende_del_reloj_de_la_bd(conn, db, pos):
+    """Regresión de la inestabilidad de `test_pagos_que_no_cuadran`: el precio del helper rige desde ayer, así que un
+    salto atrás del reloj del contenedor (de segundos) no lo deja «en el futuro» y la venta no falla con `sin_precio`."""
+    pm, cajero = pos
+    a = producto(conn, db, pm, "Filtro", "10000")
+    margen = _uno(
+        conn,
+        "SELECT extract(epoch FROM clock_timestamp() - vigente_desde) FROM catalogo.precios WHERE producto_id = :p",
+        p=a,
+    )
+    assert margen > 3600  # al menos una hora de margen, muy por encima de cualquier salto de reloj
+    # y, de hecho, una sensibilidad real: un precio que SÍ rija desde el futuro cercano no se ve (sin_precio)
+    futuro = producto(conn, db, pm, "Filtro futuro", "10000")
+    conn.execute(
+        text(
+            "UPDATE catalogo.precios SET vigente_desde = clock_timestamp() + interval '5 seconds' WHERE producto_id = :p"
+        ),
+        {"p": futuro},
+    )
+    r = cajero.vender([linea(futuro)], [efectivo(10000)])
+    assert r.status_code == 422 and r.json()["code"] == "sin_precio"
+    assert cajero.vender([linea(a)], [efectivo(10000)]).status_code == 201

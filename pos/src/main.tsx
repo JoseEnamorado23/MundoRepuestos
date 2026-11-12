@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import { conectarApi } from '@/api/arranque'
+import { aplicarKiosko } from '@/kiosko'
 import { useConfig } from '@/stores/config'
 import { App } from './App'
 import './index.css'
@@ -18,6 +19,7 @@ void useConfig
   .getState()
   .cargar()
   .finally(() => {
+    void aplicarKiosko(useConfig.getState().kiosko).catch(() => {})
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>

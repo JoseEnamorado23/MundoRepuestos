@@ -24,6 +24,30 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "MundoRepuestos",
+    "copyright": "MundoRepuestos",
+    "category": "Business",
+    "shortDescription": "Punto de venta de MundoRepuestos",
+    "longDescription": "POS de escritorio de MundoRepuestos: ventas, devoluciones, caja y facturación electrónica.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Spanish"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

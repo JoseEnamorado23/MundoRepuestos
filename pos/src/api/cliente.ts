@@ -47,8 +47,15 @@ const auth: Middleware = {
     return request
   },
   onResponse({ request, response }) {
-    // 401 con sesión POS: expiró o se revocó. El login por PIN también responde 401 (PIN malo): ahí no hay sesión.
-    if (response.status === 401 && ctx.tokenSesion() && !request.url.endsWith('/pos/auth/pin')) ctx.alExpirarSesion()
+    // 401 con sesión POS: expiró o se revocó. Los logins (PIN, administrador) también responden 401 si las credenciales
+    // son malas: ahí no se vence ninguna sesión.
+    if (
+      response.status === 401 &&
+      ctx.tokenSesion() &&
+      !request.url.endsWith('/pos/auth/pin') &&
+      !request.url.endsWith('/auth/login') // contraseña de administrador incorrecta: no es una sesión POS vencida
+    )
+      ctx.alExpirarSesion()
     return response
   },
 }

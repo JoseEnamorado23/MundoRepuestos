@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Tercero } from '@/api/pos'
 import { calcularCarrito, type LineaCalculable } from '@/lib/dinero'
+import { guardarCarrito, leerCarrito } from '@/lib/persistencia'
 
 export interface ItemProducto {
   id: string
@@ -28,6 +29,8 @@ interface Estado {
   descuentoGlobalPct: number
   cliente: Tercero | null
   vehiculo: VehiculoElegido | null
+  /** Si el carrito viene de una venta en espera, su id: al cobrar o volver a suspender se usa ESE id. */
+  esperaId: string | null
   agregar: (p: ItemProducto, cantidad?: number) => void
   fijarCantidad: (productoId: string, cantidad: number) => void
   quitar: (productoId: string) => void
@@ -36,14 +39,21 @@ interface Estado {
   fijarDescuentoGlobal: (pct: number) => void
   fijarCliente: (c: Tercero | null) => void
   fijarVehiculo: (v: VehiculoElegido | null) => void
+  fijarEsperaId: (id: string | null) => void
+  /** Reemplaza TODO el contenido (retomar una venta en espera). */
+  cargar: (c: Pick<Estado, 'lineas' | 'descuentoGlobalPct' | 'cliente' | 'vehiculo' | 'esperaId'>) => void
   vaciar: () => void
 }
 
+// El carrito sobrevive a un cierre de la app y a un corte de conexión: se restaura de lo guardado en este equipo.
+const inicial = leerCarrito()
+
 export const useCarrito = create<Estado>((set) => ({
-  lineas: [],
-  descuentoGlobalPct: 0,
-  cliente: null,
-  vehiculo: null,
+  lineas: inicial.lineas as LineaCarrito[],
+  descuentoGlobalPct: inicial.descuentoGlobalPct,
+  cliente: inicial.cliente as Tercero | null,
+  vehiculo: inicial.vehiculo,
+  esperaId: inicial.esperaId,
 
   agregar: (p, cantidad = 1) =>
     set((s) => {
@@ -80,8 +90,20 @@ export const useCarrito = create<Estado>((set) => ({
   fijarDescuentoGlobal: (pct) => set({ descuentoGlobalPct: Math.min(100, Math.max(0, pct)) }),
   fijarCliente: (cliente) => set({ cliente }),
   fijarVehiculo: (vehiculo) => set({ vehiculo }),
-  vaciar: () => set({ lineas: [], descuentoGlobalPct: 0, cliente: null, vehiculo: null }),
+  fijarEsperaId: (esperaId) => set({ esperaId }),
+  cargar: (c) => set({ ...c }),
+  vaciar: () => set({ lineas: [], descuentoGlobalPct: 0, cliente: null, vehiculo: null, esperaId: null }),
 }))
+
+useCarrito.subscribe((s) =>
+  guardarCarrito({
+    lineas: s.lineas,
+    descuentoGlobalPct: s.descuentoGlobalPct,
+    cliente: s.cliente,
+    vehiculo: s.vehiculo,
+    esperaId: s.esperaId,
+  }),
+)
 
 export const totalesCarrito = (lineas: LineaCarrito[], descuentoGlobalPct: number) =>
   calcularCarrito(lineas, descuentoGlobalPct)

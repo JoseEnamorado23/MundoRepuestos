@@ -17,8 +17,8 @@ const NOMBRES: Record<string, string> = {
 interface Props {
   requerida: AutorizacionRequerida | null
   /** La autorización se liga a este documento (la venta): debe ser el MISMO id con el que se repite la operación. */
-  entidadTipo: string
-  entidadId: string
+  entidadTipo?: string
+  entidadId?: string
   detalle?: Record<string, unknown>
   onAutorizada: (autorizacionId: string) => void
   onCancelar: () => void

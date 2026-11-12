@@ -67,6 +67,45 @@ def config_alembic(url: URL) -> Config:
     return cfg
 
 
+# ------------------------------------------------------------------------------------------ una sola corrida a la vez
+# `engine` recrea (DROP + CREATE) la BD `mundorepuestos_test`: dos corridas simultáneas se la borran una a la otra y las
+# pruebas fallan al azar. Al iniciar la sesión se toma un advisory lock (a nivel de servidor, sobre la BD de
+# mantenimiento `postgres`, que ninguna prueba recrea); si otra corrida ya lo tiene, esta se detiene con un mensaje claro.
+# El lock vive en una conexión propia hasta el final de la sesión; si el proceso muere, PostgreSQL lo libera solo.
+CLAVE_BLOQUEO_SESION = 0x4D52_5445_5354  # «MRTEST»
+_bloqueo: dict[str, object] = {}
+
+
+def pytest_sessionstart(session):
+    if session.config.option.collectonly:  # recolectar no toca la BD
+        return
+    base = get_settings().database_url
+    try:
+        eng = create_engine(url_de(base, "postgres"), isolation_level="AUTOCOMMIT")
+        cx = eng.connect()
+    except Exception as e:  # noqa: BLE001
+        pytest.exit(f"No se pudo conectar a PostgreSQL ({e}). ¿Corriste `docker compose up -d db`?", returncode=2)
+    if not cx.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": CLAVE_BLOQUEO_SESION}).scalar():
+        cx.close()
+        eng.dispose()
+        pytest.exit(
+            f"Ya hay otra corrida de pytest usando la BD de pruebas «{BD_PRUEBAS}» en este servidor de PostgreSQL. "
+            "Dos corridas a la vez se borran la BD una a la otra: espere a que termine la otra (o ciérrela) y vuelva a lanzar.",
+            returncode=3,
+        )
+    _bloqueo["cx"], _bloqueo["eng"] = cx, eng
+
+
+def pytest_sessionfinish(session, exitstatus):
+    cx, eng = _bloqueo.pop("cx", None), _bloqueo.pop("eng", None)
+    if cx is not None:
+        try:
+            cx.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CLAVE_BLOQUEO_SESION})
+        finally:
+            cx.close()
+            eng.dispose()
+
+
 @pytest.fixture(scope="session")
 def url_base() -> str:
     return get_settings().database_url

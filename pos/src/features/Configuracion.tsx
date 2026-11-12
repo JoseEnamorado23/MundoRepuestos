@@ -110,7 +110,7 @@ export function Configuracion() {
 
         <div className="flex justify-end gap-3">
           {guardado.servidorUrl && (
-            <Button variante="fantasma" onClick={() => navegar('/', { replace: true })}>
+            <Button variante="fantasma" onClick={() => navegar('/ajustes', { replace: true })}>
               Cancelar
             </Button>
           )}

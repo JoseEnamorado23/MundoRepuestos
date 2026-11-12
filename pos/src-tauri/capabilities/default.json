@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permisos mínimos de la ventana principal. Los comandos propios (secreto_*, imprimir_raw, abrir_cajon) se permiten en build.rs/lib.rs; en la parte 2 se añadirá autostart:allow-enable/disable/is-enabled.",
+  "description": "Permisos mínimos de la ventana principal. Los comandos propios (secreto_*, imprimir_raw, abrir_cajon, kiosko_aplicar, salir_app) los registra lib.rs; el inicio automático usa los permisos del plugin autostart.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "autostart:allow-enable", "autostart:allow-disable", "autostart:allow-is-enabled"]
 }

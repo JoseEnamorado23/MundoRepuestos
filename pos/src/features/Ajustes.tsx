@@ -1,28 +1,45 @@
-import { ArrowLeft, Printer } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, LogOut, Monitor, Printer } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Aviso, Button, Campo, Input, Select } from '@/components/ui'
 import { hardware, type ConfigImpresora } from '@/hardware'
 import { construirTirillaPrueba } from '@/hardware/tirilla'
 import { mensajeHumano } from '@/lib/errores'
+import { aplicarKiosko, autoinicioActivo, fijarAutoinicio, salirDeLaApp } from '@/kiosko'
 import { enTauri } from '@/storage/almacenamiento'
 import { useConfig } from '@/stores/config'
-import { useSesion } from '@/stores/sesion'
 
-/** Configuración de la impresora y preferencias del equipo. Protegida con el permiso `admin.configuracion`. */
+/** Configuración de la impresora y preferencias del equipo. La puerta `RequiereAdmin` ya verificó al administrador. */
 export function Ajustes() {
-  const permitido = useSesion((s) => s.tiene('admin.configuracion'))
   const cfg = useConfig()
   const [resultado, setResultado] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
+  const [errorSistema, setErrorSistema] = useState<string | null>(null)
   const imp = cfg.impresora
 
-  if (!permitido)
-    return (
-      <main className="mx-auto max-w-xl p-6">
-        <Aviso tipo="error">No tiene permiso para configurar el equipo. Pida ayuda a un administrador.</Aviso>
-        <Button asChild className="mt-4"><Link to="/">Volver</Link></Button>
-      </main>
-    )
+  // El inicio automático vive en el sistema operativo: se lee de ahí (la preferencia guardada puede estar desfasada).
+  useEffect(() => {
+    void autoinicioActivo().then((a) => cfg.actualizar({ autoinicio: a }), () => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  async function cambiarKiosko(activo: boolean) {
+    setErrorSistema(null)
+    try {
+      await aplicarKiosko(activo)
+      cfg.actualizar({ kiosko: activo })
+    } catch (e) {
+      setErrorSistema(mensajeHumano(e))
+    }
+  }
+  async function cambiarAutoinicio(activo: boolean) {
+    setErrorSistema(null)
+    try {
+      await fijarAutoinicio(activo)
+      cfg.actualizar({ autoinicio: activo })
+    } catch (e) {
+      setErrorSistema(mensajeHumano(e))
+    }
+  }
 
   const cambiar = (c: Partial<ConfigImpresora>) => cfg.actualizar({ impresora: { ...imp, ...c } })
 
@@ -100,6 +117,27 @@ export function Ajustes() {
             <option value="oscuro">Oscuro</option>
           </Select>
         </Campo>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-xl border-2 border-borde bg-superficie p-5" aria-labelledby="t-sistema">
+        <h2 id="t-sistema" className="flex items-center gap-2 text-xl font-bold"><Monitor className="size-6" aria-hidden /> Pantalla y arranque</h2>
+        {!enTauri() && <Aviso tipo="info">El modo kiosko y el inicio automático solo funcionan en la aplicación de escritorio.</Aviso>}
+        <label className="flex min-h-11 items-center gap-3 text-lg">
+          <input type="checkbox" className="size-6" checked={cfg.kiosko} disabled={!enTauri()} onChange={(e) => void cambiarKiosko(e.target.checked)} data-testid="pref-kiosko" />
+          Modo kiosko: pantalla completa, sin barra de título, y no se puede cerrar la app sin un administrador
+        </label>
+        <label className="flex min-h-11 items-center gap-3 text-lg">
+          <input type="checkbox" className="size-6" checked={cfg.autoinicio} disabled={!enTauri()} onChange={(e) => void cambiarAutoinicio(e.target.checked)} data-testid="pref-autoinicio" />
+          Iniciar la aplicación automáticamente al encender el equipo (Windows)
+        </label>
+        {errorSistema && <Aviso tipo="error">{errorSistema}</Aviso>}
+        {enTauri() && (
+          <div>
+            <Button variante="peligro" onClick={() => void salirDeLaApp()} data-testid="salir-app">
+              <LogOut className="size-5" aria-hidden /> Salir de la aplicación
+            </Button>
+          </div>
+        )}
       </section>
 
       <section className="rounded-xl border-2 border-borde bg-superficie p-5">

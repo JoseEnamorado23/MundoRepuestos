@@ -16,6 +16,10 @@ export interface Preferencias {
   umbralEscanerMs: number
   sonido: boolean
   tema: 'sistema' | 'claro' | 'oscuro'
+  /** Modo kiosko: pantalla completa, sin decoraciones y sin poder cerrar la app sin `admin.configuracion`. */
+  kiosko: boolean
+  /** Iniciar la app con Windows (la verdad vive en el sistema; esta marca es la preferencia pedida). */
+  autoinicio: boolean
 }
 
 export const PREFERENCIAS_POR_DEFECTO: Preferencias = {
@@ -26,6 +30,8 @@ export const PREFERENCIAS_POR_DEFECTO: Preferencias = {
   umbralEscanerMs: 30,
   sonido: true,
   tema: 'sistema',
+  kiosko: false,
+  autoinicio: false,
 }
 
 interface Estado extends Preferencias {
@@ -72,6 +78,8 @@ export const useConfig = create<Estado>((set, get) => ({
       umbralEscanerMs: resto.umbralEscanerMs,
       sonido: resto.sonido,
       tema: resto.tema,
+      kiosko: resto.kiosko,
+      autoinicio: resto.autoinicio,
     }
     guardarJson(CLAVE, prefs)
     if (cambios.tema) aplicarTema(cambios.tema)

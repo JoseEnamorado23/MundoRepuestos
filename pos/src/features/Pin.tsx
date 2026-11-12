@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Delete, ScanLine } from 'lucide-react'
+import { Delete, ScanLine, Settings } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { loginPin, turnoActual } from '@/api/pos'
@@ -20,7 +20,13 @@ export function Pin() {
     mutationFn: async (cuerpo: { pin?: string; codigo_carne?: string }) => {
       const sesion = await loginPin(cuerpo)
       iniciar(sesion)
-      fijarTurno(await turnoActual())
+      // Solo quien cobra (permiso de turno) tiene turno; un vendedor arma ventas y las envía a caja sin turno propio.
+      try {
+        fijarTurno(sesion.permisos?.includes('cajas.turno.abrir') ? await turnoActual() : null)
+      } catch (e) {
+        useSesion.getState().cerrar() // sin saber el estado del turno no se deja entrar
+        throw e
+      }
     },
     onSuccess: () => navegar('/', { replace: true }),
     onError: () => setPin(''),
@@ -92,9 +98,12 @@ export function Pin() {
         </Button>
       </div>
 
-      <Link to="/config" className="text-sm text-suave underline">
-        Configurar este equipo
-      </Link>
+      <Button asChild variante="fantasma" className="mt-2 text-suave" aria-label="Configuración del equipo (administrador)">
+        <Link to="/ajustes" data-testid="abrir-config">
+          <Settings className="size-4" aria-hidden />
+          <span className="sr-only">Configuración del equipo (administrador)</span>
+        </Link>
+      </Button>
     </main>
   )
 }

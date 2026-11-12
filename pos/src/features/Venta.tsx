@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Car, Minus, PackageSearch, Plus, Search, Trash2, User, X } from 'lucide-react'
+import { Car, ClipboardList, Minus, PackageSearch, Pause, Plus, Search, Send, Trash2, User, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { buscarProductos, productoPorCodigo } from '@/api/pos'
 import { Aviso, Button, Cargando, Input, Kbd, Modal } from '@/components/ui'
 import { Cobro } from '@/features/Cobro'
 import { ClienteDialog, NumeroDialog, VehiculoDialog } from '@/features/Dialogos'
-import { useAtajos, useEscaner } from '@/hooks'
+import { EsperaDialog, SuspenderDialog, useEsperas } from '@/features/Espera'
+import { useAtajos, useEscaner, useSalud } from '@/hooks'
 import { aNumero, calcularCarrito, calcularLinea, formatoCantidad, formatoCOP } from '@/lib/dinero'
 import { mensajeHumano } from '@/lib/errores'
 import { sonidoError, sonidoOk } from '@/lib/sonido'
@@ -15,7 +16,18 @@ import { useConfig } from '@/stores/config'
 import { useIntentoVenta } from '@/stores/intentoVenta'
 import { useSesion } from '@/stores/sesion'
 
-type Dialogo = null | 'cliente' | 'vehiculo' | 'cobro' | 'cancelar' | 'desc-global' | 'cantidad' | 'desc-linea' | 'precio'
+type Dialogo =
+  | null
+  | 'cliente'
+  | 'vehiculo'
+  | 'cobro'
+  | 'cancelar'
+  | 'desc-global'
+  | 'cantidad'
+  | 'desc-linea'
+  | 'precio'
+  | 'espera'
+  | 'suspender'
 
 function useDebounce<T>(valor: T, ms: number): T {
   const [v, setV] = useState(valor)
@@ -30,7 +42,13 @@ export function Venta() {
   const carrito = useCarrito()
   const sonido = useConfig((s) => s.sonido)
   const puedeCambiarPrecio = useSesion((s) => s.tiene('pos.cambiar_precio'))
+  // «Modo vendedor»: sin el permiso de manejar turno (cobrar), el botón de cobro se reemplaza por «Enviar a caja».
+  const puedeCobrar = useSesion((s) => s.tiene('cajas.turno.abrir'))
   const pendiente = useIntentoVenta((s) => s.pendiente)
+  const esperas = useEsperas(true)
+  const { data: salud, isError: sinServidor } = useSalud()
+  const conectado = !!salud && !sinServidor
+  const reabierto = useRef(false)
 
   const [q, setQ] = useState('')
   const qDeb = useDebounce(q.trim(), 250)
@@ -100,9 +118,21 @@ export function Venta() {
 
   const hayLineas = carrito.lineas.length > 0
   function cobrar() {
-    if (pendiente || hayLineas) setDialogo('cobro')
+    if (!puedeCobrar) {
+      if (hayLineas) setDialogo('suspender') // vendedor: «Enviar a caja»
+      else destello('error', 'Agregue al menos un producto para enviar a caja.')
+    } else if (pendiente || hayLineas) setDialogo('cobro')
     else destello('error', 'Agregue al menos un producto para cobrar.')
   }
+
+  // Una venta de resultado desconocido (se cortó la conexión) vuelve sola al cobro en cuanto el servidor responde.
+  useEffect(() => {
+    if (!conectado) reabierto.current = false
+    else if (pendiente && puedeCobrar && dialogo === null && !reabierto.current) {
+      reabierto.current = true
+      setDialogo('cobro')
+    }
+  }, [conectado, pendiente, puedeCobrar, dialogo])
 
   useAtajos(
     {
@@ -110,8 +140,10 @@ export function Venta() {
       F3: () => listaCarrito.current?.focus(),
       F4: () => setDialogo('cliente'),
       F6: () => setDialogo('vehiculo'),
+      F7: () => setDialogo('espera'),
       F8: cobrar,
       F9: () => hayLineas && setDialogo('desc-global'),
+      F10: () => hayLineas && setDialogo('suspender'),
       Escape: () => {
         if (q) setQ('')
         else if (hayLineas) setDialogo('cancelar')
@@ -325,9 +357,32 @@ export function Venta() {
           <p className="mt-1 text-xs text-suave">Estimado: el servidor calcula el total definitivo al cobrar.</p>
         </div>
 
-        <Button variante="ok" tamano="grande" className="h-16 text-2xl" onClick={cobrar} disabled={!hayLineas && !pendiente} data-testid="btn-cobrar">
-          Cobrar <Kbd>F8</Kbd>
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setDialogo('espera')} className="h-12 flex-1" data-testid="btn-espera">
+            <ClipboardList className="size-5" aria-hidden /> En espera
+            {(esperas.data?.length ?? 0) > 0 && (
+              <span className="rounded-full bg-marca px-2 text-sm font-bold text-marcatexto" data-testid="espera-contador">
+                {esperas.data!.length}
+              </span>
+            )}{' '}
+            <Kbd>F7</Kbd>
+          </Button>
+          {puedeCobrar && (
+            <Button onClick={() => setDialogo('suspender')} disabled={!hayLineas} className="h-12 flex-1" data-testid="btn-suspender">
+              <Pause className="size-5" aria-hidden /> Suspender <Kbd>F10</Kbd>
+            </Button>
+          )}
+        </div>
+
+        {puedeCobrar ? (
+          <Button variante="ok" tamano="grande" className="h-16 text-2xl" onClick={cobrar} disabled={!hayLineas && !pendiente} data-testid="btn-cobrar">
+            Cobrar <Kbd>F8</Kbd>
+          </Button>
+        ) : (
+          <Button variante="primario" tamano="grande" className="h-16 text-2xl" onClick={cobrar} disabled={!hayLineas} data-testid="btn-enviar-caja">
+            <Send className="size-6" aria-hidden /> Enviar a caja <Kbd>F8</Kbd>
+          </Button>
+        )}
       </section>
 
       {/* ------------------------------------------------------------------ atajos */}
@@ -336,7 +391,8 @@ export function Venta() {
         <span><Kbd>F3</Kbd> Carrito (↑↓ + − Supr)</span>
         <span><Kbd>F4</Kbd> Cliente</span>
         <span><Kbd>F6</Kbd> Vehículo</span>
-        <span><Kbd>F8</Kbd> Cobrar</span>
+        <span><Kbd>F7</Kbd> En espera</span>
+        <span><Kbd>F8</Kbd> {puedeCobrar ? 'Cobrar' : 'Enviar a caja'}</span>
         <span><Kbd>F9</Kbd> Descuento total</span>
         <span><Kbd>Esc</Kbd> Limpiar / cancelar</span>
       </footer>
@@ -357,6 +413,8 @@ export function Venta() {
 
       {/* ------------------------------------------------------------------ diálogos */}
       <Cobro abierto={dialogo === 'cobro'} onCerrar={() => setDialogo(null)} />
+      <EsperaDialog abierto={dialogo === 'espera'} onCerrar={() => setDialogo(null)} />
+      <SuspenderDialog abierto={dialogo === 'suspender'} onCerrar={() => setDialogo(null)} enviarACaja={!puedeCobrar} />
       <ClienteDialog abierto={dialogo === 'cliente'} onCerrar={() => setDialogo(null)} />
       <VehiculoDialog abierto={dialogo === 'vehiculo'} onCerrar={() => setDialogo(null)} />
       <NumeroDialog

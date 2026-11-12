@@ -1,9 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, Lock, Moon, Printer, Receipt, Settings, Sun, Wifi, WifiOff } from 'lucide-react'
+import { Banknote, CircleAlert, DoorClosed, History, Moon, Power, Printer, Receipt, Settings, Sun, Undo2, UserRoundCog, Wifi, WifiOff } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { estadoFiscal } from '@/api/pos'
-import { Button } from '@/components/ui'
+import { Button, Modal } from '@/components/ui'
+import { ModalAdmin } from '@/features/AccesoAdmin'
+import { SuspenderDialog } from '@/features/Espera'
+import { salirDeLaApp } from '@/kiosko'
+import { useCarrito } from '@/stores/carrito'
 import { imprimirVenta } from '@/features/imprimir'
 import { useSalud } from '@/hooks'
 import { mensajeHumano } from '@/lib/errores'
@@ -85,6 +89,22 @@ export function BarraEstado() {
   const f = salud?.fiscal
   const fiscalOk = !!f && f.worker_activo && !(f.rechazados ?? 0)
   const oscuro = document.documentElement.classList.contains('dark')
+  const kiosko = useConfig((c) => c.kiosko)
+  const puedeCobrar = useSesion((st) => st.tiene('cajas.turno.abrir'))
+  const hayCarrito = useCarrito((c) => c.lineas.length > 0)
+  const navegar = useNavigate()
+  const [confirmarSalida, setConfirmarSalida] = useState(false)
+  const [suspender, setSuspender] = useState(false)
+  const [saliendo, setSaliendo] = useState(false)
+
+  /** Cambio rápido de usuario: vuelve al PIN SIN cerrar el turno (sigue abierto en el servidor). */
+  function cambiarUsuario() {
+    if (hayCarrito) setConfirmarSalida(true)
+    else {
+      cerrar()
+      navegar('/pin')
+    }
+  }
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b-2 border-borde bg-superficie px-4 py-2">
@@ -114,6 +134,29 @@ export function BarraEstado() {
           </Pastilla>
         )}
         <FePorReimprimir />
+        {sesion && (
+          <nav className="flex flex-wrap items-center gap-1" aria-label="Secciones">
+            <Button variante="fantasma" asChild>
+              <Link to="/venta" data-testid="nav-venta">Venta</Link>
+            </Button>
+            {puedeCobrar && (
+              <>
+                <Button variante="fantasma" asChild>
+                  <Link to="/devoluciones" data-testid="nav-devoluciones"><Undo2 className="size-4" aria-hidden /> Devoluciones</Link>
+                </Button>
+                <Button variante="fantasma" asChild>
+                  <Link to="/historial" data-testid="nav-historial"><History className="size-4" aria-hidden /> Historial</Link>
+                </Button>
+                <Button variante="fantasma" asChild>
+                  <Link to="/caja" data-testid="nav-caja"><Banknote className="size-4" aria-hidden /> Caja</Link>
+                </Button>
+                <Button variante="fantasma" asChild>
+                  <Link to="/cierre" data-testid="nav-cierre"><DoorClosed className="size-4" aria-hidden /> Cerrar turno</Link>
+                </Button>
+              </>
+            )}
+          </nav>
+        )}
       </div>
       <div className="flex items-center gap-2">
         {sesion && <span className="hidden text-sm text-suave sm:inline">{sesion.empleado_nombre}</span>}
@@ -134,8 +177,18 @@ export function BarraEstado() {
           {oscuro ? <Sun className="size-5" /> : <Moon className="size-5" />}
         </Button>
         {sesion && (
-          <Button variante="secundario" onClick={() => cerrar()} aria-label="Bloquear">
-            <Lock className="size-4" aria-hidden /> Bloquear
+          <Button variante="secundario" onClick={cambiarUsuario} data-testid="cambiar-usuario">
+            <UserRoundCog className="size-4" aria-hidden /> Cambiar usuario
+          </Button>
+        )}
+        {sesion && (
+          <Button variante="secundario" onClick={cambiarUsuario} data-testid="cerrar-sesion">
+            <Power className="size-4" aria-hidden /> Cerrar sesión
+          </Button>
+        )}
+        {kiosko && enTauri() && (
+          <Button variante="fantasma" onClick={() => setSaliendo(true)} aria-label="Salir de la aplicación" data-testid="salir-app">
+            <Power className="size-4" aria-hidden /> Salir
           </Button>
         )}
       </div>
@@ -144,6 +197,46 @@ export function BarraEstado() {
           Modo navegador — solo desarrollo y demostración: el token del dispositivo se guarda en localStorage y la impresora es una vista previa.
         </p>
       )}
+      <Modal abierto={confirmarSalida} onCerrar={() => setConfirmarSalida(false)} titulo="Hay una venta en curso" descripcion="Antes de salir, suspenda el carrito para no perderlo o descártelo." ancho="sm">
+        <div className="flex flex-col gap-3">
+          <Button
+            variante="primario"
+            onClick={() => {
+              setConfirmarSalida(false)
+              setSuspender(true)
+            }}
+            data-testid="salida-suspender"
+          >
+            Suspender la venta
+          </Button>
+          <Button
+            onClick={() => {
+              useCarrito.getState().vaciar()
+              setConfirmarSalida(false)
+              cerrar()
+              navegar('/pin')
+            }}
+            data-testid="salida-descartar"
+          >
+            Descartar el carrito
+          </Button>
+          <Button variante="fantasma" onClick={() => setConfirmarSalida(false)}>
+            Cancelar
+          </Button>
+        </div>
+      </Modal>
+      <SuspenderDialog
+        abierto={suspender}
+        onCerrar={() => {
+          setSuspender(false)
+          if (!useCarrito.getState().lineas.length) {
+            cerrar()
+            navegar('/pin')
+          }
+        }}
+        enviarACaja={!puedeCobrar}
+      />
+      <ModalAdmin abierto={saliendo} titulo="Salir de la aplicación" onCancelar={() => setSaliendo(false)} onConcedido={() => void salirDeLaApp()} />
     </header>
   )
 }

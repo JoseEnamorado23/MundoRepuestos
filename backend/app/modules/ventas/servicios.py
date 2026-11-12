@@ -16,6 +16,7 @@ espera se guarda desde cualquier sesión POS y se retoma en cualquier caja de la
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -35,7 +36,7 @@ from app.modules.cajas.politicas_pos import aplicar_politica
 from app.modules.cajas.turnos import TotalesTurno
 from app.modules.catalogo.models import Impuesto, Precio, Producto
 from app.modules.catalogo.servicios import lista_predeterminada
-from app.modules.identidad.models import Tercero
+from app.modules.identidad.models import Empleado, Tercero
 from app.modules.identidad.servicios import roles_de
 from app.modules.inventario import servicios as inv
 from app.modules.inventario.models import Bodega, Existencia
@@ -43,6 +44,9 @@ from app.modules.organizacion import configuracion as cfg_sede
 from app.modules.referencia.models import MedioPago
 from app.modules.sync.servicios import publicar_evento
 from app.modules.ventas.models import Devolucion, DevolucionPago, Venta, VentaItem, VentaPago
+
+# Código impreso en el ticket (Code128): «<código de caja>-<nº interno de 6 dígitos>», p. ej. C1-000001.
+_CODIGO_TICKET = re.compile(r"^([A-Za-z0-9]{1,20})-(\d{1,9})$")
 
 CONSUMIDOR_FINAL_ID = uuid.UUID("00000000-0000-7000-8000-000000000002")
 CERO = Decimal("0.00")
@@ -585,6 +589,48 @@ def listar_espera(db: Session, sesion, *, solo_mias: bool = False) -> list[Venta
     return list(db.scalars(q.order_by(Venta.updated_at.desc())))
 
 
+def resumen_espera(db: Session, sesion, *, solo_mias: bool = False) -> list[dict]:
+    """Las ventas en espera de la sede con lo que el POS muestra al elegir: nota, vendedor, cliente, nº de líneas, total
+    y cuándo vencen (última modificación + `ventas.espera_expira_horas`)."""
+    ventas = listar_espera(db, sesion, solo_mias=solo_mias)
+    if not ventas:
+        return []
+    horas = int(cfg_sede.obtener(db, sesion.sede_id, "ventas.espera_expira_horas") or 24)
+    ids = [v.id for v in ventas]
+    n_lineas = {
+        vid: n
+        for vid, n in db.execute(
+            select(VentaItem.venta_id, func.count()).where(VentaItem.venta_id.in_(ids)).group_by(VentaItem.venta_id)
+        )
+    }
+    emp_ids = {v.vendedor_id for v in ventas if v.vendedor_id}
+    vendedores = {
+        e.id: f"{e.nombres} {e.apellidos}" for e in db.scalars(select(Empleado).where(Empleado.id.in_(emp_ids)))
+    }
+    clientes = {
+        tid: nombre
+        for tid, nombre in db.execute(
+            select(Tercero.id, Tercero.nombre_completo).where(Tercero.id.in_({v.tercero_id for v in ventas}))
+        )
+    }
+    return [
+        {
+            "id": v.id,
+            "notas": v.notas,
+            "vendedor_id": v.vendedor_id,
+            "vendedor": vendedores.get(v.vendedor_id),
+            "tercero_id": v.tercero_id,
+            "cliente": clientes.get(v.tercero_id),
+            "num_lineas": n_lineas.get(v.id, 0),
+            "total": v.total,
+            "creada_at": v.created_at,
+            "actualizada_at": v.updated_at,
+            "expira_at": v.updated_at + timedelta(hours=horas),
+        }
+        for v in ventas
+    ]
+
+
 def obtener_espera(db: Session, sesion, venta_id: uuid.UUID) -> Venta:
     descartar_vencidas(db, sesion.sede_id)
     v = db.get(Venta, venta_id)
@@ -654,6 +700,13 @@ def consulta_ventas(
         stmt = stmt.where(Venta.cajero_id == cajero_id)
     if q and q.strip():
         q = q.strip()
+        ticket = _CODIGO_TICKET.match(q)  # «C1-000001»: el código de barras del ticket (caja + nº interno)
+        if ticket:
+            caja_codigo, numero = ticket.group(1).upper(), int(ticket.group(2))
+            return stmt.where(
+                Venta.numero_interno == numero,
+                Venta.caja_id.in_(select(Caja.id).where(func.upper(Caja.codigo) == caja_codigo)),
+            )
         like = f"%{q}%"
         cond = [Tercero.nombre_completo.ilike(like), Tercero.numero_documento.like(f"{q}%")]
         if q.isdigit() and len(q) <= 12:

@@ -92,6 +92,8 @@ class LineaOut(_Out):
     total_linea: Dinero
     base_gravable: Dinero
     impuesto_valor: Dinero
+    cantidad_devuelta: Decimal = Decimal("0")
+    cantidad_devolvible: Decimal | None = None
 
 
 class PagoOut(_Out):
@@ -149,6 +151,26 @@ class VentaResumenOut(_Out):
     cliente: str | None = None
     total: Dinero
     confirmada_at: datetime | None
+    estado_fiscal: str | None = Field(
+        None, description="Estado de la FE vigente (aceptado, pendiente_envio, rechazado...)"
+    )
+    numero_fiscal: str | None = Field(None, description="Número completo de la FE cuando ya fue aceptada")
+
+
+class EsperaResumenOut(_Out):
+    """Una venta en espera de la sede, lista para elegir en el POS."""
+
+    id: uuid.UUID
+    notas: str | None
+    vendedor_id: uuid.UUID | None
+    vendedor: str | None
+    tercero_id: uuid.UUID
+    cliente: str | None
+    num_lineas: int
+    total: Dinero
+    creada_at: datetime
+    actualizada_at: datetime
+    expira_at: datetime = Field(description="Cuándo se descarta sola si nadie la toca (ventas.espera_expira_horas)")
 
 
 class TerceroRapidoIn(BaseModel):

@@ -1,10 +1,11 @@
 import { Banknote, CheckCircle2, CreditCard, Loader2, Printer, QrCode, Trash2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { crearVenta, estadoFiscal, ticketDeVenta, ventaPorId, type Ticket, type Venta } from '@/api/pos'
 import { Aviso, Button, Campo, Input, Kbd, Modal } from '@/components/ui'
 import { AutorizacionModal } from '@/features/AutorizacionModal'
 import { abrirCajonSiHayEfectivo, imprimirTicket } from '@/features/imprimir'
-import { useAtajos } from '@/hooks'
+import { useAtajos, useSalud } from '@/hooks'
 import { calcularCarrito, formatoCOP, redondearEfectivo, resumenCobro } from '@/lib/dinero'
 import {
   ApiError,
@@ -71,6 +72,11 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
   const aut = useRef<Autorizaciones>({})
   const inputValor = useRef<HTMLInputElement>(null)
 
+  const qc = useQueryClient()
+  const { data: salud, isError: sinServidor } = useSalud()
+  const conectado = !!salud && !sinServidor
+  const autoIntentado = useRef(false)
+
   const unidad = sesion?.redondeo_efectivo ?? 0
   const bruto = useMemo(
     () => calcularCarrito(carrito.lineas, carrito.descuentoGlobalPct),
@@ -90,6 +96,20 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
   useEffect(() => {
     if (abierto && fase === 'editando') inputValor.current?.focus()
   }, [abierto, fase, medio])
+
+  // Sin conexión no se pierde nada: la venta queda guardada con su id y, cuando el servidor vuelve, se REINTENTA sola
+  // con ese mismo id (una vez por reconexión; el botón «Reintentar» sigue disponible). Nunca se da por confirmada
+  // una venta que el servidor no confirmó.
+  useEffect(() => {
+    if (!conectado) autoIntentado.current = false
+  }, [conectado])
+  useEffect(() => {
+    if (abierto && fase === 'pendiente_red' && conectado && !autoIntentado.current) {
+      autoIntentado.current = true
+      void confirmar()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto, fase, conectado])
 
   // Cuenta de segundos mientras se espera a la DIAN
   useEffect(() => {
@@ -143,7 +163,14 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
     setFase('enviando')
     setReintento(0)
     const base = entrada('')
-    const id = intento.idPara(huellaVenta(base)) // mismo contenido ⇒ MISMO id en cada intento
+    const huella = huellaVenta(base)
+    // Una venta retomada de «en espera» se confirma con el id de esa espera (el servidor la convierte en venta).
+    // Si no, mismo contenido ⇒ MISMO id en cada intento.
+    let id: string
+    if (carrito.esperaId) {
+      id = carrito.esperaId
+      if (intento.id !== id) intento.fijarId(id, huella)
+    } else id = intento.idPara(huella)
     const cuerpo = intento.pendiente ?? construirCuerpoVenta({ ...base, id })
     try {
       const venta = await enviarVentaIdempotente(cuerpo, {
@@ -151,7 +178,7 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
         esperar,
         alReintentar: (n) => setReintento(n),
       })
-      await alConfirmarse(venta)
+      await alConfirmarse(venta, cuerpo.pagos.some((p) => p.medio_pago_codigo === '10'))
     } catch (e) {
       const req = comoAutorizacionRequerida(e)
       if (req) {
@@ -185,8 +212,9 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
     try {
       const existente = await ventaPorId(id)
       if (existente) {
+        const hayEfectivo = existente.pagos.some((p) => p.medio_pago_codigo === '10')
         intento.marcarPendiente(null)
-        await alConfirmarse(existente) // sí había llegado
+        await alConfirmarse(existente, hayEfectivo) // sí había llegado
       } else {
         intento.reiniciar() // no llegó: es seguro descartar y volver a editar
         setFase('editando')
@@ -198,10 +226,10 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
   }
 
   /** La venta quedó registrada: cajón, espera de la DIAN (configurable) e impresión según el estado fiscal. */
-  async function alConfirmarse(venta: Venta) {
-    const hayEfectivo = pagos.some((p) => p.medio === 'efectivo')
+  async function alConfirmarse(venta: Venta, hayEfectivo: boolean) {
     intento.reiniciar()
     carrito.vaciar()
+    void qc.invalidateQueries({ queryKey: ['espera'] })
     setPagos([])
     aut.current = {}
     let errorCajon: string | null = null
@@ -384,8 +412,15 @@ export function Cobro({ abierto, onCerrar }: { abierto: boolean; onCerrar: () =>
         {fase === 'pendiente_red' && (
           <div className="flex flex-col gap-4" data-testid="venta-pendiente">
             <Aviso tipo="aviso">
-              <p className="font-semibold">No se pudo confirmar si la venta quedó registrada.</p>
-              <p>Se conserva el mismo número de venta: reintentar NO crea una venta duplicada.</p>
+              <p className="font-semibold">La venta NO está confirmada todavía: no se sabe si el servidor la registró.</p>
+              <p>
+                {conectado
+                  ? 'Reintentando con el mismo número de venta: no se crea una venta duplicada.'
+                  : 'Sin conexión con el servidor. La venta queda guardada en este equipo y se confirmará sola cuando vuelva la conexión.'}
+              </p>
+              <p className="mt-1 text-sm text-suave" data-testid="venta-pendiente-estado">
+                {conectado ? 'Servidor conectado' : 'Esperando al servidor…'}
+              </p>
             </Aviso>
             {error && <Aviso tipo="error">{error}</Aviso>}
             <div className="flex flex-wrap justify-end gap-3">

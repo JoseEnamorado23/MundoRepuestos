@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -132,7 +133,18 @@ def producto(
         categoria_id=f.categoria(conn),
         impuesto_id=impuesto,
     )
-    f.insertar(conn, "catalogo.precios", producto_id=pid, lista_precio_id=f.LISTA_GENERAL, precio=Decimal(precio))
+    # `vigente_desde` explícito y bien en el pasado, NO el `now()` por defecto: `now()` es el inicio de la transacción de
+    # la prueba (larga) y la app compara contra `clock_timestamp()`. El reloj del contenedor de PostgreSQL en Docker
+    # Desktop/WSL2 deriva y se corrige a saltos (medidos de hasta ~2 s hacia atrás); si eso ocurría a mitad de una
+    # prueba, el precio recién creado quedaba «en el futuro» y la venta fallaba al azar con `sin_precio`.
+    f.insertar(
+        conn,
+        "catalogo.precios",
+        producto_id=pid,
+        lista_precio_id=f.LISTA_GENERAL,
+        precio=Decimal(precio),
+        vigente_desde=datetime.now(UTC) - timedelta(days=1),
+    )
     if stock is not None:
         inv.stock_inicial(
             db,

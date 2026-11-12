@@ -52,7 +52,7 @@ export function sinTildes(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿¡]/g, '')
 }
 
-const fecha = (iso: string | null | undefined): string => {
+export const fecha = (iso: string | null | undefined): string => {
   if (!iso) return ''
   return new Intl.DateTimeFormat('es-CO', {
     timeZone: 'America/Bogota',

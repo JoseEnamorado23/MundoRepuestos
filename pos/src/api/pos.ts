@@ -13,6 +13,16 @@ export type Sesion = S['SesionPosOut']
 export type Turno = S['TurnoOut']
 export type Health = S['HealthOut']
 export type SolicitudEstado = S['EstadoSolicitudOut']
+export type VentaResumen = S['VentaResumenOut']
+export type EsperaResumen = S['EsperaResumenOut']
+export type EsperaIn = S['EsperaIn']
+export type DevolucionIn = S['DevolucionIn']
+export type Devolucion = S['DevolucionOut']
+export type MotivoDevolucion = S['app__modules__ventas__router__MotivoOut']
+export type MovimientoCaja = S['app__modules__cajas__router_turnos__MovimientoOut']
+export type MovimientoIn = S['MovimientoIn']
+export type MotivoCaja = S['app__modules__cajas__router_turnos__MotivoOut']
+export type InformeCierre = S['InformeCierreOut']
 
 /** /health sin autenticación y con una URL aún no guardada (prueba de conexión de la pantalla de configuración). */
 export async function probarServidor(url: string): Promise<Health> {
@@ -101,3 +111,61 @@ export const crearSolicitud = (cuerpo: S['SolicitudIn']) =>
   datos(cliente().POST('/api/v1/pos/solicitudes-autorizacion', { body: cuerpo }))
 export const estadoSolicitud = (id: string) =>
   datos(cliente().GET('/api/v1/pos/solicitudes-autorizacion/{solicitud_id}', { params: { path: { solicitud_id: id } } }))
+
+// ------------------------------------------------------------------------------------------------ parte 2
+/** Login de administrador (backoffice) contra el servidor ACTUAL; exige `admin.configuracion`. No deja sesión. */
+export async function verificarAdministrador(usuario: string, password: string): Promise<void> {
+  const t = await datos(cliente().POST('/api/v1/auth/login', { body: { usuario, password } }))
+  const yo = await datos(
+    cliente().GET('/api/v1/auth/me', { headers: { Authorization: `Bearer ${t.access_token}` } }),
+  )
+  if (!yo.permisos.includes('admin.configuracion'))
+    throw new ApiError(403, { code: 'permiso_denegado', detail: 'Ese usuario no tiene el permiso de configurar el equipo.' })
+}
+
+export const listarEspera = (soloMias = false) =>
+  datos(cliente().GET('/api/v1/pos/ventas/espera', { params: { query: { solo_mias: soloMias || undefined } } }))
+export const obtenerEspera = (id: string) =>
+  datos(cliente().GET('/api/v1/pos/ventas/espera/{venta_id}', { params: { path: { venta_id: id } } }))
+export const suspenderVenta = (cuerpo: EsperaIn) => datos(cliente().POST('/api/v1/pos/ventas/espera', { body: cuerpo }))
+export const descartarEspera = (id: string) =>
+  datos(cliente().DELETE('/api/v1/pos/ventas/espera/{venta_id}', { params: { path: { venta_id: id } } }))
+
+export const listarVentas = (q: { turnoActual?: boolean; q?: string; cajeroId?: string; limit?: number } = {}) =>
+  datos(
+    cliente().GET('/api/v1/pos/ventas', {
+      params: {
+        query: {
+          turno_actual: q.turnoActual || undefined,
+          q: q.q || undefined,
+          cajero_id: q.cajeroId,
+          limit: q.limit ?? 100,
+        },
+      },
+    }),
+  )
+/** Detalle de una venta (lanza si no existe). */
+export const detalleVenta = (id: string) =>
+  datos(cliente().GET('/api/v1/pos/ventas/{venta_id}', { params: { path: { venta_id: id } } }))
+
+export const motivosDevolucion = () => datos(cliente().GET('/api/v1/pos/motivos-devolucion'))
+export const crearDevolucion = (cuerpo: DevolucionIn) => datos(cliente().POST('/api/v1/pos/devoluciones', { body: cuerpo }))
+export const detalleDevolucion = (id: string) =>
+  datos(cliente().GET('/api/v1/pos/devoluciones/{devolucion_id}', { params: { path: { devolucion_id: id } } }))
+
+export const motivosCaja = () => datos(cliente().GET('/api/v1/pos/motivos-movimiento-caja'))
+export const listarMovimientos = () => datos(cliente().GET('/api/v1/pos/turnos/actual/movimientos'))
+export const registrarMovimiento = (cuerpo: MovimientoIn) =>
+  datos(cliente().POST('/api/v1/pos/turnos/actual/movimientos', { body: cuerpo }))
+
+export const cerrarTurno = (conteo: { medio_pago_codigo: string; valor_contado: number }[], observaciones?: string) =>
+  datos(
+    cliente().POST('/api/v1/pos/turnos/actual/cierre', {
+      body: {
+        conteo: conteo.map((c) => ({ medio_pago_codigo: c.medio_pago_codigo, valor_contado: String(c.valor_contado) })),
+        observaciones: observaciones || null,
+      },
+    }),
+  )
+export const informeCierre = (turnoId: string) =>
+  datos(cliente().GET('/api/v1/pos/turnos/{turno_id}/informe-cierre', { params: { path: { turno_id: turnoId } } }))
