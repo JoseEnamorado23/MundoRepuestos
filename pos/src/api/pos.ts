@@ -113,14 +113,12 @@ export const estadoSolicitud = (id: string) =>
   datos(cliente().GET('/api/v1/pos/solicitudes-autorizacion/{solicitud_id}', { params: { path: { solicitud_id: id } } }))
 
 // ------------------------------------------------------------------------------------------------ parte 2
-/** Login de administrador (backoffice) contra el servidor ACTUAL; exige `admin.configuracion`. No deja sesión. */
+/**
+ * Comprueba CON EL SERVIDOR usuario, contraseña y el permiso `admin.configuracion` (POST /auth/verificar-administrador).
+ * No deja sesión ni devuelve tokens: la decisión es del servidor (403 `permiso_denegado` si falta el permiso), no del cliente.
+ */
 export async function verificarAdministrador(usuario: string, password: string): Promise<void> {
-  const t = await datos(cliente().POST('/api/v1/auth/login', { body: { usuario, password } }))
-  const yo = await datos(
-    cliente().GET('/api/v1/auth/me', { headers: { Authorization: `Bearer ${t.access_token}` } }),
-  )
-  if (!yo.permisos.includes('admin.configuracion'))
-    throw new ApiError(403, { code: 'permiso_denegado', detail: 'Ese usuario no tiene el permiso de configurar el equipo.' })
+  await datos(cliente().POST('/api/v1/auth/verificar-administrador', { body: { usuario, password } }))
 }
 
 export const listarEspera = (soloMias = false) =>
@@ -131,7 +129,9 @@ export const suspenderVenta = (cuerpo: EsperaIn) => datos(cliente().POST('/api/v
 export const descartarEspera = (id: string) =>
   datos(cliente().DELETE('/api/v1/pos/ventas/espera/{venta_id}', { params: { path: { venta_id: id } } }))
 
-export const listarVentas = (q: { turnoActual?: boolean; q?: string; cajeroId?: string; limit?: number } = {}) =>
+export const listarVentas = (
+  q: { turnoActual?: boolean; q?: string; cajeroId?: string; desde?: string; hasta?: string; limit?: number } = {},
+) =>
   datos(
     cliente().GET('/api/v1/pos/ventas', {
       params: {
@@ -139,6 +139,8 @@ export const listarVentas = (q: { turnoActual?: boolean; q?: string; cajeroId?: 
           turno_actual: q.turnoActual || undefined,
           q: q.q || undefined,
           cajero_id: q.cajeroId,
+          desde: q.desde || undefined, // «YYYY-MM-DD», día de Bogotá, inclusive
+          hasta: q.hasta || undefined,
           limit: q.limit ?? 100,
         },
       },

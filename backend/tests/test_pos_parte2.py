@@ -59,6 +59,25 @@ def test_buscar_la_venta_por_el_codigo_del_ticket(conn, db, client, pos):
     assert [x["id"] for x in cajero.get("/pos/ventas", params={"q": "1"}).json()["items"]] == [v["id"]]
 
 
+# ------------------------------------------------------------------------------------------------ rango de fechas
+def test_listado_de_ventas_filtra_por_rango_de_fechas_en_hora_de_bogota(pos):
+    from datetime import timedelta
+
+    from app.aplicacion.reportes import hoy
+
+    _, pid, cajero = pos
+    v = _vender(cajero, pid, "1")
+    dia = hoy()  # el día de negocio (Bogotá) en que se confirmó la venta
+    ids = lambda **p: [x["id"] for x in cajero.get("/pos/ventas", params=p).json()["items"]]  # noqa: E731
+    assert ids(desde=dia.isoformat(), hasta=dia.isoformat()) == [v["id"]]
+    assert ids(desde=(dia - timedelta(days=7)).isoformat()) == [v["id"]]  # solo «desde»
+    assert ids(hasta=dia.isoformat()) == [v["id"]]  # solo «hasta» (inclusive)
+    assert ids(desde=(dia + timedelta(days=1)).isoformat()) == []
+    assert ids(hasta=(dia - timedelta(days=1)).isoformat()) == []
+    r = cajero.get("/pos/ventas", params={"desde": dia.isoformat(), "hasta": (dia - timedelta(days=1)).isoformat()})
+    assert r.status_code == 422 or (r.status_code == 400 and r.json()["code"] == "rango_invalido"), r.text
+
+
 # ------------------------------------------------------------------------------------------------ listado con estado fiscal
 def test_el_listado_de_ventas_trae_el_estado_fiscal(pos):
     _, pid, cajero = pos

@@ -53,6 +53,18 @@ def login(datos: LoginIn, db: Db) -> TokenOut:
     return TokenOut(access_token=t.access_token, refresh_token=t.refresh_token, expira_en=t.expira_en)
 
 
+@auth_router.post(
+    "/verificar-administrador",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Comprueba usuario, contraseña y el permiso admin.configuracion (sin abrir sesión)",
+)
+def verificar_administrador(datos: LoginIn, db: Db) -> Response:
+    """Lo usa el POS para proteger su configuración local: la decisión es del servidor, no del cliente."""
+    with persistir_si_falla(db):  # el intento fallido o denegado queda auditado y cuenta para el bloqueo
+        svc.verificar_permiso_con_credenciales(db, datos.usuario, datos.password, "admin.configuracion")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @auth_router.post("/refresh", response_model=TokenOut, summary="Rota el refresh token y emite un access token nuevo")
 def refresh(datos: RefreshIn, db: Db) -> TokenOut:
     with persistir_si_falla(db):  # la revocación de la familia por reutilización debe persistir

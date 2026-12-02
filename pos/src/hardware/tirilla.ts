@@ -20,6 +20,11 @@ export interface Tirilla {
   bloques: Bloque[]
 }
 
+/**
+ * Caracteres por línea con la fuente A (12x24 puntos): 80 mm imprime 72 mm = 576 puntos → 48 columnas;
+ * 58 mm imprime 48 mm = 384 puntos → 32 columnas. Es la ÚNICA fuente de verdad del ancho: la vista previa, el PDF y el
+ * ESC/POS parten del mismo texto ya ajustado a este ancho (`ajustarTirilla`).
+ */
 export const columnasDe = (ancho: 80 | 58): number => (ancho === 80 ? 48 : 32)
 
 /** Parte un texto en líneas de máximo `n` caracteres, cortando por palabras (y por caracteres si una palabra no cabe). */
@@ -47,6 +52,46 @@ export function envolver(texto: string, n: number): string[] {
   return salida.length ? salida : ['']
 }
 
+/** Ancho útil de un bloque de texto: lo «grande» (doble ancho) ocupa la mitad de columnas. */
+export const anchoDeTexto = (cols: number, grande?: boolean): number => (grande ? Math.max(1, Math.floor(cols / 2)) : cols)
+
+/**
+ * Ajusta la tirilla al ancho del papel: todo bloque `texto` más largo que el ancho se parte por PALABRAS (una sola vez,
+ * aquí). Tanto el ESC/POS como la vista previa y el PDF consumen el resultado sin volver a partir nada.
+ */
+export function ajustarTirilla(t: Tirilla): Tirilla {
+  const bloques: Bloque[] = []
+  for (const b of t.bloques) {
+    if (b.t !== 'texto') {
+      bloques.push(b)
+      continue
+    }
+    for (const s of envolver(b.s, anchoDeTexto(t.columnas, b.grande))) bloques.push({ ...b, s })
+  }
+  return { columnas: t.columnas, bloques }
+}
+
+/** Texto exacto de una línea impresa (alineación incluida) para un bloque de texto, fila o separador. */
+export function textoDeBloque(b: Bloque, cols: number): string | null {
+  if (b.t === 'texto') {
+    const w = anchoDeTexto(cols, b.grande)
+    const s = b.s
+    if (b.alinear === 'centro') return s.padStart(Math.floor((w + s.length) / 2))
+    if (b.alinear === 'der') return s.padStart(w)
+    return s
+  }
+  if (b.t === 'fila') return formatearFilaTexto(b.izq, b.der, cols)
+  if (b.t === 'sep') return (b.doble ? '=' : '-').repeat(cols)
+  return null
+}
+
+/** Una fila «izq … der» ajustada a `cols`: si no cabe, se recorta la izquierda para conservar el valor de la derecha. */
+export function formatearFilaTexto(izq: string, der: string, cols: number): string {
+  const disponible = cols - der.length - 1
+  const i = izq.length > disponible ? izq.slice(0, Math.max(0, disponible - 1)) + '…' : izq
+  return i + ' '.repeat(Math.max(1, cols - i.length - der.length)) + der
+}
+
 /** Quita tildes y eñes para impresoras sin la página de códigos adecuada. */
 export function sinTildes(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[¿¡]/g, '')
@@ -70,11 +115,13 @@ const soloFecha = (iso: string | null | undefined) => fecha(iso).split(' ')[0] ?
 
 export interface OpcionesTirilla {
   ancho: 80 | 58
+  /** Antepone el SKU al nombre del producto. Por defecto NO: la tirilla es corta (nombre, y debajo «cant x precio»). */
+  mostrarSku?: boolean
 }
 
 /** Un ítem: descripción (envuelta) y debajo «cant x precio ........ total». */
-function bloquesLinea(l: Ticket['lineas'][number], cols: number): Bloque[] {
-  const b: Bloque[] = envolver(`${l.sku ? l.sku + ' ' : ''}${l.descripcion}`, cols).map(
+function bloquesLinea(l: Ticket['lineas'][number], cols: number, mostrarSku: boolean): Bloque[] {
+  const b: Bloque[] = envolver(`${mostrarSku && l.sku ? l.sku + ' ' : ''}${l.descripcion}`, cols).map(
     (s): Bloque => ({ t: 'texto', s }),
   )
   const detalle = `${formatoCantidad(l.cantidad)} x ${formatoCOP(l.precio_unitario)}`
@@ -137,7 +184,7 @@ export function construirTirillaVenta(t: Ticket, op: OpcionesTirilla): Tirilla {
   if (!t.cliente.es_consumidor_final) b.push({ t: 'texto', s: `${t.cliente.tipo_documento === '31' ? 'NIT' : 'Doc.'} ${t.cliente.documento}` })
   b.push({ t: 'sep' })
 
-  for (const l of t.lineas) b.push(...bloquesLinea(l, cols))
+  for (const l of t.lineas) b.push(...bloquesLinea(l, cols, !!op.mostrarSku))
   b.push({ t: 'sep' })
 
   b.push({ t: 'fila', izq: 'Subtotal', der: formatoCOP(t.totales.subtotal) })
@@ -191,16 +238,13 @@ export function construirTirillaPrueba(op: OpcionesTirilla): Tirilla {
   }
 }
 
-/** Texto plano de la tirilla con el ancho exacto (útil para pruebas y para depurar). */
+/** Texto plano de la tirilla con el ancho exacto: lo MISMO que muestra la vista previa (útil para pruebas y snapshots). */
 export function aTextoPlano(t: Tirilla): string {
-  const c = t.columnas
+  const a = ajustarTirilla(t)
   const out: string[] = []
-  for (const b of t.bloques) {
-    if (b.t === 'texto') {
-      const s = b.s
-      out.push(b.alinear === 'centro' ? s.padStart(Math.floor((c + s.length) / 2)) : b.alinear === 'der' ? s.padStart(c) : s)
-    } else if (b.t === 'fila') out.push(b.izq.padEnd(c - b.der.length) + b.der)
-    else if (b.t === 'sep') out.push((b.doble ? '=' : '-').repeat(c))
+  for (const b of a.bloques) {
+    const linea = textoDeBloque(b, a.columnas)
+    if (linea !== null) out.push(linea)
     else if (b.t === 'qr') out.push(`[QR ${b.datos}]`)
     else if (b.t === 'barras') out.push(`[CODE128 ${b.datos}]`)
     else if (b.t === 'espacio') for (let i = 0; i < (b.n ?? 1); i++) out.push('')

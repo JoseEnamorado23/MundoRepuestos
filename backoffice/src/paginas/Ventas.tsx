@@ -73,18 +73,21 @@ function Ventas({ sedeId }: { sedeId?: string }) {
   const [texto, setTexto] = useState('')
   const [cajero, setCajero] = useState('')
   const [vendedor, setVendedor] = useState('')
+  const [desde, setDesde] = useState('')
+  const [hasta, setHasta] = useState('')
   const [abierta, setAbierta] = useState<string | null>(null)
   const qd = useDebounced(texto)
+  const rangoInvalido = !!desde && !!hasta && hasta < desde
   const empleados = useEmpleados()
   const q = useQuery({
-    queryKey: ['ventas', sedeId, qd, cajero, vendedor, pag.offset],
+    queryKey: ['ventas', sedeId, qd, cajero, vendedor, desde, hasta, pag.offset],
     queryFn: () =>
       datos(
         api.GET('/api/v1/pos/ventas', {
-          params: { query: { sede_id: sedeId, q: qd || undefined, cajero_id: cajero || undefined, vendedor_id: vendedor || undefined, limit: pag.limit, offset: pag.offset } },
+          params: { query: { sede_id: sedeId, q: qd || undefined, cajero_id: cajero || undefined, vendedor_id: vendedor || undefined, desde: desde || undefined, hasta: hasta || undefined, limit: pag.limit, offset: pag.offset } },
         }),
       ),
-    enabled: !!sedeId,
+    enabled: !!sedeId && !rangoInvalido,
   })
   const cols: ColumnDef<S['VentaResumenOut'], unknown>[] = [
     { header: 'Nº', cell: (c) => <b>{c.row.original.numero_interno ?? '—'}</b> },
@@ -95,7 +98,7 @@ function Ventas({ sedeId }: { sedeId?: string }) {
   ]
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Campo etiqueta="Buscar (Nº o cliente)">
           <Input value={texto} onChange={(e) => { setTexto(e.target.value); pag.reiniciar() }} data-testid="buscar-venta" />
         </Campo>
@@ -111,8 +114,15 @@ function Ventas({ sedeId }: { sedeId?: string }) {
             {empleados.data?.map((e) => <option key={e.id} value={e.id}>{e.nombres} {e.apellidos}</option>)}
           </Select>
         </Campo>
+        <Campo etiqueta="Desde">
+          <Input type="date" value={desde} max={hasta || undefined} onChange={(e) => { setDesde(e.target.value); pag.reiniciar() }} data-testid="ventas-desde" />
+        </Campo>
+        <Campo etiqueta="Hasta">
+          <Input type="date" value={hasta} min={desde || undefined} onChange={(e) => { setHasta(e.target.value); pag.reiniciar() }} data-testid="ventas-hasta" />
+        </Campo>
       </div>
-      {q.isPending || q.isError ? <EstadoConsulta q={q} /> : (
+      {rangoInvalido && <Aviso tipo="aviso">La fecha «Hasta» no puede ser anterior a «Desde».</Aviso>}
+      {rangoInvalido ? null : q.isPending || q.isError ? <EstadoConsulta q={q} /> : (
         <>
           <Tabla columnas={cols} datos={q.data.items} onFila={(v) => setAbierta(v.id)} vacio="No hay ventas con esos filtros." testId="tabla-ventas" />
           <Paginador total={q.data.total} limit={pag.limit} offset={pag.offset} onCambiar={pag.setOffset} />

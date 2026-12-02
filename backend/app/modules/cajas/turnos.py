@@ -25,6 +25,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.base import uuid7
 from app.core.dinero import r2
 from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNegocio
@@ -319,7 +320,7 @@ def _cerrar(
                 created_by=cerrador_id,
             )
         )
-    cierre_bd = db.scalar(select(func.clock_timestamp()))  # reloj de la BD (el mismo de confirmada_at de las ventas)
+    cierre_bd = reloj.ahora_bd(db)  # reloj de la BD (el mismo de confirmada_at de las ventas)
     turno.cerrado_at = cierre_bd
     turno.estado = "cerrado"
     turno.cerrado_por_id = cerrador_id

@@ -135,6 +135,9 @@ def requiere_permiso(codigo: str, *, canal: Literal["backoffice", "pos", "cualqu
         return actor
 
     dependencia.__name__ = f"requiere_{codigo.replace('.', '_')}"
+    # Metadatos que lee tests/test_auditoria_permisos.py para auditar TODAS las rutas.
+    dependencia.permiso = codigo  # type: ignore[attr-defined]
+    dependencia.canal = canal  # type: ignore[attr-defined]
     return dependencia
 
 

@@ -68,6 +68,41 @@
         }
       }
     },
+    "/api/v1/auth/verificar-administrador": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Comprueba usuario, contraseña y el permiso admin.configuracion (sin abrir sesión)",
+        "description": "Lo usa el POS para proteger su configuración local: la decisión es del servidor, no del cliente.",
+        "operationId": "verificar_administrador_api_v1_auth_verificar_administrador_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -1694,6 +1729,44 @@
               "title": "Sede Id"
             },
             "description": "Backoffice: sede a consultar"
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Desde este día, inclusive (hora de Bogotá)",
+              "title": "Desde"
+            },
+            "description": "Desde este día, inclusive (hora de Bogotá)"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Hasta este día, inclusive (hora de Bogotá)",
+              "title": "Hasta"
+            },
+            "description": "Hasta este día, inclusive (hora de Bogotá)"
           },
           {
             "name": "limit",
@@ -12983,6 +13056,22 @@
           "mismo_dia_semana_anterior": {
             "$ref": "#/components/schemas/TotalesDiaOut"
           },
+          "comparacion_parcial": {
+            "type": "boolean",
+            "title": "Comparacion Parcial"
+          },
+          "corte_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corte At"
+          },
           "variacion_pct": {
             "anyOf": [
               {
@@ -13031,6 +13120,8 @@
           "fecha",
           "hoy",
           "mismo_dia_semana_anterior",
+          "comparacion_parcial",
+          "corte_at",
           "variacion_pct",
           "por_medio_pago",
           "por_vendedor",

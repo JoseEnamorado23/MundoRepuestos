@@ -92,3 +92,27 @@ caja o por aprobación remota). Ver `base-de-datos/modelo.md` §9.4 y `permisos.
 Una sesión por petición (`Db`): *commit* al final, *rollback* ante cualquier error; ni los servicios ni los casos de
 uso hacen *commit*. Cuando un error de dominio debe dejar rastro (intento rechazado, solicitud vencida) el router
 envuelve el caso de uso en `persistir_si_falla(db)`.
+
+## Reloj de la aplicación y el historial demo
+
+Todo el código de dominio pide la hora a `app/core/reloj.py` (`ahora()`, `ahora_bd(db)`, `hoy()`), nunca a
+`datetime.now()` ni a `clock_timestamp()` sueltos (`core.seguridad.ahora()` también delega allí). Sin nada inyectado
+devuelve la hora real: el reloj del proceso, o `clock_timestamp()` de PostgreSQL donde ya se usaba (precios vigentes,
+kardex, confirmación de ventas), así que **en producción nada cambia**.
+
+`reloj.fijar(instante)` es un gestor de contexto (un `ContextVar`, por hilo) que lo hace devolver ese instante. Solo lo
+usa el generador del historial (`app/aplicacion/historial_demo.py`, `datos-demo --historial`) para fechar en el pasado
+pasando por los MISMOS servicios y casos de uso que la API. Garantías:
+
+* **No hay forma de fijarlo desde fuera**: ninguna ruta, cabecera ni variable de entorno lo activa; `fijar()` lanza
+  `RuntimeError` con `ENV=produccion` y el generador se niega a correr (`bloqueado_en_produccion`).
+* El *listener* `before_flush` que sella con el instante fijado las columnas `timestamptz NOT NULL DEFAULT now()` de las
+  filas nuevas (`created_at`, `abierto_at`, `ocurrido_at`…) **se registra en el primer `fijar()`**; en producción nunca
+  llega a existir. Los valores explícitos no se tocan.
+* Lo que cambia un *trigger* (`updated_at` por `tg_tocar`) conserva la hora real: ninguna regla de negocio lo usa
+  (salvo el vencimiento de ventas en espera, que sigue usando el reloj real a propósito).
+* Para que los precios ya estuvieran vigentes al vender en el pasado, el catálogo y el stock inicial de la demo se crean
+  con el reloj fijado el día anterior al inicio del historial. Por eso `--historial` exige una base recién creada
+  (`demo-reiniciar`): sobre un catálogo cargado hoy se detiene con `catalogo_posterior`.
+* Las pruebas (`tests/test_historial_demo.py`) cubren el reloj, el bloqueo en producción, que la API no lo exponga y el
+  generador completo sobre una BD aparte.

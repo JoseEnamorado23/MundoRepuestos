@@ -1,6 +1,6 @@
 // Renderizador ESC/POS: Tirilla -> bytes, con @point-of-sale/receipt-printer-encoder (librería mantenida).
 import ReceiptPrinterEncoder from '@point-of-sale/receipt-printer-encoder'
-import { sinTildes as quitarTildes, type Bloque, type Tirilla } from './tirilla'
+import { ajustarTirilla, formatearFilaTexto, sinTildes as quitarTildes, type Bloque, type Tirilla } from './tirilla'
 
 export interface OpcionesEscPos {
   sinTildes?: boolean
@@ -8,12 +8,8 @@ export interface OpcionesEscPos {
   abrirCajon?: boolean
 }
 
-/** Una fila «izq … der» ajustada a `cols`: si no cabe, se recorta la izquierda para conservar el valor de la derecha. */
-export function formatearFila(izq: string, der: string, cols: number): string {
-  const disponible = cols - der.length - 1
-  const i = izq.length > disponible ? izq.slice(0, Math.max(0, disponible - 1)) + '…' : izq
-  return i + ' '.repeat(Math.max(1, cols - i.length - der.length)) + der
-}
+/** Una fila «izq … der» ajustada a `cols` (la misma función que usa la vista previa). */
+export const formatearFila = formatearFilaTexto
 
 function aplicar(e: ReceiptPrinterEncoder, b: Bloque, cols: number, t: (s: string) => string): void {
   switch (b.t) {
@@ -54,7 +50,8 @@ function aplicar(e: ReceiptPrinterEncoder, b: Bloque, cols: number, t: (s: strin
 }
 
 /** Bytes ESC/POS de la tirilla. Determinista: la misma entrada da los mismos bytes (se prueba con snapshot). */
-export function tirillaAEscPos(tirilla: Tirilla, op: OpcionesEscPos = {}): Uint8Array {
+export function tirillaAEscPos(original: Tirilla, op: OpcionesEscPos = {}): Uint8Array {
+  const tirilla = ajustarTirilla(original)
   const e = new ReceiptPrinterEncoder({ language: 'esc-pos', columns: tirilla.columnas, codepageMapping: 'epson',
     // strict: si algo no se puede codificar (símbolo no soportado, etc.) se lanza un error en vez de omitirlo en silencio
     errors: 'strict',

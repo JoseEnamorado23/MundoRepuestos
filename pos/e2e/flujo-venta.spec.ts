@@ -146,7 +146,7 @@ test('PIN → turno → búsqueda → escáner → descuento con autorización �
   expect(texto).toContain('FACTURAELECTRÓNICADEVENTA')
   expect(texto).toMatch(/CUFE:[0-9a-zA-Z]{20,}/)
   expect(texto).not.toContain('PROVISIONAL')
-  await expect(page.locator('svg[aria-label^="Código de barras"]')).toBeVisible() // Code128 del numero_interno
+  await expect(page.getByTestId('tirilla').locator('svg[aria-label^="Código de barras"]')).toBeVisible() // Code128 del numero_interno
   await foto(page, '08-vista-previa-fe')
   await page.getByRole('button', { name: /Cerrar/ }).first().click()
 

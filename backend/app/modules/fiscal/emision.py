@@ -28,13 +28,14 @@ import re
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.almacenamiento import Almacenamiento
 from app.core.config import Settings
 from app.modules.auditoria.servicios import registrar_accion
@@ -128,7 +129,7 @@ def abrir_alerta(
 def resolver_alertas(
     db: Session, doc: DocumentoFiscal, tipos: tuple[str, ...], por: uuid.UUID | None, nota: str
 ) -> int:
-    ahora = datetime.now(UTC)
+    ahora = reloj.ahora()
     n = 0
     for a in db.scalars(
         select(AlertaFiscal).where(
@@ -165,7 +166,7 @@ def _evento_bitacora(
             request_resumen=request,
             respuesta=respuesta,
             duracion_ms=duracion_ms,
-            ocurrido_at=func.clock_timestamp(),
+            ocurrido_at=reloj.ahora_bd(db),
         )
     )
 
@@ -229,7 +230,7 @@ def _aplicar_aceptado(db: Session, doc: DocumentoFiscal, r: RespuestaProveedor) 
     if not r.numero or not r.cufe:
         raise ErrorTransitorio("El proveedor aceptó el documento pero no informó número o CUFE.")
     prefijo, consecutivo = partir_numero(r.numero, res.prefijo)
-    ahora = datetime.now(UTC)
+    ahora = reloj.ahora()
     doc.prefijo, doc.consecutivo = prefijo, consecutivo
     doc.cufe_cude, doc.qr_data = r.cufe, r.qr_url
     doc.proveedor_documento_id = r.numero
@@ -336,7 +337,7 @@ def procesar_siguiente(
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    ahora = datetime.now(UTC)
+    ahora = reloj.ahora()
     if doc is None or doc.estado in ("aceptado", "borrador", "rechazado") or not doc.vigente:
         # ya resuelto por otra vía, o aún sin contenido: no hay nada que enviar
         ev.estado = "confirmado" if doc is not None and doc.estado == "aceptado" else "fallido"
@@ -470,7 +471,7 @@ def procesar_siguiente(
 def _registrar_rechazo(
     db: Session, doc: DocumentoFiscal, ev: OutboxEvento, e: RechazoValidacion, intento: int, request: dict, ms: int
 ) -> Resultado:
-    ahora = datetime.now(UTC)
+    ahora = reloj.ahora()
     doc.estado, doc.intentos, doc.ultimo_intento_at = "rechazado", intento, ahora
     doc.ultimo_error, doc.proximo_intento_at = _resumen_error(e), None
     doc.proveedor_respuesta_codigo = str(e.http_status) if e.http_status else None
@@ -513,7 +514,7 @@ def _registrar_fallo(
     rng: random.Random | None,
     ms: int,
 ) -> Resultado:
-    ahora = datetime.now(UTC)
+    ahora = reloj.ahora()
     doc.intentos, doc.ultimo_intento_at, doc.ultimo_error = intento, ahora, _resumen_error(e)
     _evento_bitacora(
         db,

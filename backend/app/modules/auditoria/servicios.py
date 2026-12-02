@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.config import get_settings
 from app.core.errores import DemasiadosIntentos
 from app.core.logs import ip_var, request_id_var, user_agent_var
@@ -44,7 +45,9 @@ def registrar_accion(
     Nunca incluir contraseñas, PIN ni tokens en `antes`/`despues`/`motivo`.
     """
     fila = LogAccion(
-        ocurrido_at=func.clock_timestamp(),  # now() es la hora de INICIO de la transacción: no sirve para ordenar
+        ocurrido_at=reloj.ahora_bd(
+            db
+        ),  # clock_timestamp(): now() es la hora de INICIO de la transacción, no sirve para ordenar
         actor_tipo=actor_tipo,
         actor_id=actor_id,
         sede_id=sede_id,
@@ -91,7 +94,7 @@ def verificar_bloqueo(
     if not filtros:
         return
 
-    ahora_bd: datetime = db.scalar(select(func.clock_timestamp()))
+    ahora_bd: datetime = reloj.ahora_bd(db)
     desde: datetime = ahora_bd - ventana
     ultimo_ok = db.scalar(select(func.max(LogAccion.ocurrido_at)).where(LogAccion.accion == accion_ok, *filtros))
     if ultimo_ok is not None and ultimo_ok > desde:

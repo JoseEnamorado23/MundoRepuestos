@@ -16,10 +16,11 @@ import uuid
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.base import uuid7
 from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNegocio
 from app.core.utiles import snapshot
@@ -146,7 +147,7 @@ def registrar_movimiento(
         origen_tipo=origen_tipo,
         origen_id=origen_id,
         origen_linea_id=origen_linea_id,
-        ocurrido_at=ocurrido_at or func.clock_timestamp(),
+        ocurrido_at=ocurrido_at or reloj.ahora_bd(db),
         created_by=actor_id,
     )
     db.add(mov)

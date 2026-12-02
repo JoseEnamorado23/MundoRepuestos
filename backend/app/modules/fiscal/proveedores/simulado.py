@@ -7,6 +7,8 @@ Controles para pruebas/demos:
 * `latencia_ms`: espera artificial por llamada.
 * `rechazos`: probabilidad [0,1] de rechazar un documento NUEVO; es determinista por `reference_code` (un reintento
   del mismo documento da siempre el mismo veredicto).
+* `primer_consecutivo`: dónde empieza la numeración ficticia (el generador del historial demo usa un rango propio para
+  no chocar con el worker que atenderá las ventas de la demo en vivo).
 * `fallar_siguientes(n, error)`: las próximas `n` llamadas lanzan `error` (p. ej. un `ErrorTransitorio`).
 * `rechazar(reference_code)`: fuerza el rechazo de ese documento.
 """
@@ -17,10 +19,10 @@ import hashlib
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 
+from app.core import reloj
 from app.modules.fiscal.proveedores.base import (
     DocumentoEmision,
     ErrorConfiguracion,
@@ -36,7 +38,10 @@ PRIMER_CONSECUTIVO = 990000000
 class ProveedorFiscalSimulado(ProveedorFiscal):
     nombre = "simulado"
 
-    def __init__(self, *, latencia_ms: int = 0, rechazos: float = 0.0) -> None:
+    def __init__(
+        self, *, latencia_ms: int = 0, rechazos: float = 0.0, primer_consecutivo: int = PRIMER_CONSECUTIVO
+    ) -> None:
+        self.primer_consecutivo = primer_consecutivo
         self.latencia_ms = latencia_ms
         self.rechazos = rechazos
         self._lock = threading.Lock()
@@ -122,7 +127,7 @@ class ProveedorFiscalSimulado(ProveedorFiscal):
             )
         prefijo = doc.prefijo_resolucion or ("SIMF" if tipo == "FE" else "SIMN")
         with self._lock:
-            n = self._contadores.get(prefijo, PRIMER_CONSECUTIVO - 1) + 1
+            n = self._contadores.get(prefijo, self.primer_consecutivo - 1) + 1
             self._contadores[prefijo] = n
             cufe = hashlib.sha384(f"{ref}:{n}".encode()).hexdigest()
             d = {
@@ -130,7 +135,7 @@ class ProveedorFiscalSimulado(ProveedorFiscal):
                 "tipo": tipo,
                 "numero": f"{prefijo}{n}",
                 "cufe": cufe,
-                "validado_at": datetime.now(UTC),
+                "validado_at": reloj.ahora(),
                 "subtotal": sum((ln.base_gravable for ln in doc.lineas), Decimal(0)),
                 "impuesto_total": sum((ln.impuesto_valor for ln in doc.lineas), Decimal(0)),
                 "total": sum((ln.total_linea for ln in doc.lineas), Decimal(0)),

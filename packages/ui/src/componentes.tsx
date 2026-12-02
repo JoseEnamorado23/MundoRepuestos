@@ -4,7 +4,7 @@ import * as LabelPrimitive from '@radix-ui/react-label'
 import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { AlertTriangle, CheckCircle2, Info, Loader2, X } from 'lucide-react'
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { cn } from './utils'
 
 const boton = cva(
@@ -103,6 +103,55 @@ export function Aviso({ tipo = 'info', children, className }: { tipo?: keyof typ
     <div role={tipo === 'error' ? 'alert' : 'status'} className={cn('flex items-start gap-2 rounded-lg border-2 bg-superficie p-3 text-base', t.c, className)}>
       {t.i}
       <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------- pila de avisos
+export type TipoAvisoPila = 'info' | 'ok' | 'aviso' | 'error'
+export interface AvisoPila {
+  id: number
+  texto: string
+  tipo: TipoAvisoPila
+}
+/** Cuánto vive cada aviso. Los informativos se cierran solos pronto; los de error duran más. Todos se cierran con un clic. */
+export const DURACION_AVISO_MS: Record<TipoAvisoPila, number> = { info: 2500, ok: 2500, aviso: 6000, error: 8000 }
+/** Máximo de avisos visibles a la vez. */
+export const MAX_AVISOS = 3
+
+function AvisoFlotante({ a, onQuitar, testid }: { a: AvisoPila; onQuitar: (id: number) => void; testid?: string }) {
+  // El temporizador pertenece al aviso (no a la pantalla que lo creó) y no se pausa por foco ni hover:
+  // nada puede dejar un aviso pegado para siempre.
+  useEffect(() => {
+    const t = window.setTimeout(() => onQuitar(a.id), DURACION_AVISO_MS[a.tipo])
+    return () => window.clearTimeout(t)
+  }, [a.id, a.tipo, onQuitar])
+  const t = tonos[a.tipo]
+  return (
+    <div
+      role={a.tipo === 'error' ? 'alert' : 'status'}
+      data-testid={testid ?? `aviso-${a.tipo}`}
+      onClick={() => onQuitar(a.id)}
+      title="Clic para cerrar"
+      className={cn('pointer-events-auto flex cursor-pointer items-start gap-2 rounded-xl border-2 bg-superficie px-3 py-2 shadow-xl', t.c)}
+    >
+      {t.i}
+      <p className="min-w-0 flex-1 text-base font-semibold">{a.texto}</p>
+      <button type="button" aria-label="Cerrar aviso" className="-mr-1 min-h-6 min-w-6 rounded text-lg leading-none text-suave hover:text-texto" onClick={(e) => { e.stopPropagation(); onQuitar(a.id) }}>
+        ×
+      </button>
+    </div>
+  )
+}
+
+/** Avisos flotantes arriba a la derecha: nunca cubren el carrito ni el botón de cobrar. Máximo `MAX_AVISOS`. */
+export function PilaAvisos({ items, onQuitar, testid }: { items: AvisoPila[]; onQuitar: (id: number) => void; testid?: string }) {
+  if (!items.length) return null
+  return (
+    <div className="pointer-events-none fixed right-3 top-3 z-[60] flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2" data-testid="avisos">
+      {items.slice(-MAX_AVISOS).map((a) => (
+        <AvisoFlotante key={a.id} a={a} onQuitar={onQuitar} testid={testid} />
+      ))}
     </div>
   )
 }

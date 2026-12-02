@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Printer, Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { estadoFiscal, listarVentas, ticketDeVenta } from '@/api/pos'
+import { diaISO, formatoFechaHora } from '@mundo/ui'
 import { Aviso, Button, Cargando, Input, Modal, Select } from '@/components/ui'
 import { VistaTirilla } from '@/components/VistaTirilla'
 import { imprimirTicket, imprimirVenta } from '@/features/imprimir'
@@ -29,8 +30,20 @@ export function Historial() {
   const [buscado, setBuscado] = useState('')
   const [filtro, setFiltro] = useState('')
   const [detalle, setDetalle] = useState<string | null>(null)
+  // «Este turno» (por defecto) o un rango de días (las ventas de esta caja en esas fechas, hora de Bogotá).
+  const [alcance, setAlcance] = useState<'turno' | 'fechas'>('turno')
+  const [desde, setDesde] = useState(() => diaISO())
+  const [hasta, setHasta] = useState(() => diaISO())
+  const rangoInvalido = alcance === 'fechas' && (!desde || !hasta || hasta < desde)
 
-  const ventas = useQuery({ queryKey: ['historial', buscado], queryFn: () => listarVentas({ turnoActual: true, q: buscado, limit: 200 }) })
+  const ventas = useQuery({
+    queryKey: ['historial', buscado, alcance, alcance === 'fechas' ? desde : '', alcance === 'fechas' ? hasta : ''],
+    queryFn: () =>
+      alcance === 'turno'
+        ? listarVentas({ turnoActual: true, q: buscado, limit: 200 })
+        : listarVentas({ q: buscado, desde, hasta, limit: 200 }),
+    enabled: !rangoInvalido,
+  })
   const lista = (ventas.data?.items ?? []).filter((v) => (filtro ? (v.estado_fiscal ?? 'sin_fe') === filtro : true))
 
   function buscar(e: FormEvent) {
@@ -41,12 +54,25 @@ export function Historial() {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6" data-testid="pantalla-historial">
       <div>
-        <h1 className="text-3xl font-bold">Historial del turno</h1>
-        <p className="text-suave">Ventas de este turno. Toque una para ver el detalle o reimprimir.</p>
+        <h1 className="text-3xl font-bold">{alcance === 'turno' ? 'Historial del turno' : 'Historial por fechas'}</h1>
+        <p className="text-suave">
+          {alcance === 'turno' ? 'Ventas de este turno.' : 'Ventas de esta caja en el rango elegido.'} Toque una para ver el detalle o
+          reimprimir.
+        </p>
       </div>
       <PendientesPorReimprimir />
       <form onSubmit={buscar} className="flex flex-wrap gap-3">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ticket, número o cliente" aria-label="Buscar en el historial" className="min-w-64 flex-1" data-testid="hist-buscar" />
+        <Select value={alcance} onChange={(e) => setAlcance(e.target.value as 'turno' | 'fechas')} aria-label="Alcance del historial" data-testid="hist-alcance">
+          <option value="turno">Este turno</option>
+          <option value="fechas">Por fechas</option>
+        </Select>
+        {alcance === 'fechas' && (
+          <>
+            <Input type="date" value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} aria-label="Desde" data-testid="hist-desde" />
+            <Input type="date" value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta" data-testid="hist-hasta" />
+          </>
+        )}
         <Select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar por estado fiscal" data-testid="hist-filtro">
           <option value="">Todos los estados</option>
           <option value="aceptado">FE aceptada</option>
@@ -59,9 +85,10 @@ export function Historial() {
         </Button>
       </form>
 
-      {ventas.isPending && <Cargando />}
+      {rangoInvalido && <Aviso tipo="aviso">Elija las dos fechas; «Hasta» no puede ser anterior a «Desde».</Aviso>}
+      {ventas.isPending && !rangoInvalido && <Cargando />}
       {ventas.isError && <Aviso tipo="error">{mensajeHumano(ventas.error)}</Aviso>}
-      {!ventas.isPending && lista.length === 0 && <Aviso tipo="aviso">No hay ventas para mostrar.</Aviso>}
+      {!ventas.isPending && !rangoInvalido && lista.length === 0 && <Aviso tipo="aviso">No hay ventas para mostrar.</Aviso>}
       <ul className="flex flex-col gap-2" data-testid="hist-lista">
         {lista.map((v) => (
           <li key={v.id}>
@@ -72,7 +99,7 @@ export function Historial() {
               data-testid="hist-venta"
             >
               <span className="font-bold">
-                {hora(v.confirmada_at)} · Ticket {v.numero_interno ?? '—'}
+                {alcance === 'turno' ? hora(v.confirmada_at) : formatoFechaHora(v.confirmada_at)} · Ticket {v.numero_interno ?? '—'}
               </span>
               <span className="flex-1 truncate text-suave">{v.cliente ?? 'Consumidor final'}</span>
               <span className="rounded-full border-2 border-borde px-2 text-sm font-semibold">

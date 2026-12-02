@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNegocio
 from app.core.utiles import snapshot
 from app.modules.auditoria.servicios import registrar_accion
@@ -206,9 +207,12 @@ def resolver(db: Session, actor, solicitud_id: uuid.UUID, *, aprobar: bool, moti
             )
             resultado = ("entrada_mercancia", ent.id)
 
+    resuelta_at = reloj.ahora_bd(
+        db
+    )  # antes de asignar: el SELECT dispara autoflush y las columnas van en pareja (CHECK)
     s.estado = "aprobada" if aprobar else "rechazada"
     s.resuelta_por_id = actor.empleado.id
-    s.resuelta_at = func.clock_timestamp()
+    s.resuelta_at = resuelta_at
     s.motivo_resolucion = motivo
     s.autoaprobado = autoaprobado
     s.resultado_tipo, s.resultado_id = resultado

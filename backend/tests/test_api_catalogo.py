@@ -223,12 +223,30 @@ def test_compatibilidades(client, admin, categoria):
 
 
 # ------------------------------------------------------------------------------------ precios
-def test_fijar_precio_cierra_la_vigencia_anterior(client, admin, categoria):
+def retrasar_precios(conn, *producto_ids):
+    """Mueve un día al pasado TODOS los precios de esos productos (vigencias y cierres, por igual).
+
+    El precio nace con `clock_timestamp()` de PostgreSQL y las consultas lo comparan con `clock_timestamp()`. Ese reloj
+    (Docker/WSL2) retrocede a saltos de hasta ~0,4 s (medido), así que un precio recién creado puede quedar «en el
+    futuro» de la consulta siguiente y devolver 404/sin precio al azar. Regla de las pruebas: las vigencias se
+    comparan contra el reloj de la BD con margen, nunca contra el de Python ni contra el instante de creación.
+    """
+    conn.execute(
+        text(
+            "UPDATE catalogo.precios SET vigente_desde = vigente_desde - interval '1 day', "
+            "vigente_hasta = vigente_hasta - interval '1 day' WHERE producto_id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"ids": [str(i) for i in producto_ids]},
+    )
+
+
+def test_fijar_precio_cierra_la_vigencia_anterior(client, admin, categoria, conn):
     p = crear_producto(client, admin, "PR1", "Precio", categoria)["id"]
     assert client.get(f"{API}/catalogo/productos/{p}/precios/vigente", headers=admin).status_code == 404
     p1 = post(client, f"/catalogo/productos/{p}/precios", admin, precio="10000")
     p2 = post(client, f"/catalogo/productos/{p}/precios", admin, precio="12500.50", motivo="alza")
     assert p1.status_code == 201 and p2.status_code == 201, (p1.text, p2.text)
+    retrasar_precios(conn, p)
     hist = client.get(f"{API}/catalogo/productos/{p}/precios", headers=admin).json()
     assert hist["total"] == 2
     nuevo, viejo = hist["items"]  # más reciente primero
@@ -247,10 +265,11 @@ def test_fijar_precio_cierra_la_vigencia_anterior(client, admin, categoria):
     )
 
 
-def test_precio_por_sede_tiene_prioridad(client, admin, categoria, mundo):
+def test_precio_por_sede_tiene_prioridad(client, admin, categoria, mundo, conn):
     p = crear_producto(client, admin, "PR2", "Precio sede", categoria)["id"]
     post(client, f"/catalogo/productos/{p}/precios", admin, precio="5000")
     post(client, f"/catalogo/productos/{p}/precios", admin, precio="4000", sede_id=mundo.sede)
+    retrasar_precios(conn, p)
     base = client.get(f"{API}/catalogo/productos/{p}/precios/vigente", headers=admin).json()
     en_sede = client.get(
         f"{API}/catalogo/productos/{p}/precios/vigente", params={"sede_id": mundo.sede}, headers=admin
@@ -293,7 +312,7 @@ def test_imagenes(client, admin, categoria, monkeypatch, tmp_path):
 
 # ------------------------------------------------------------------------------------ búsqueda
 @pytest.fixture
-def surtido(client, admin, categoria, mundo):
+def surtido(client, admin, categoria, mundo, conn):
     """Spark 2016-2020 y 2010-2014; pastillas delanteras (Spark 2016-20), traseras (Spark 2010-14), filtro (ambas)."""
     vm = post(client, "/catalogo/vehiculos/marcas", admin, nombre="Chevrolet").json()["id"]
     mod = post(client, "/catalogo/vehiculos/modelos", admin, marca_id=vm, nombre="Spark").json()["id"]
@@ -334,6 +353,7 @@ def surtido(client, admin, categoria, mundo):
     post(client, f"/catalogo/productos/{filtro['id']}/compatibilidades", admin, version_ids=[nuevo, viejo])
     for p in (delant, trasera, filtro):
         post(client, f"/catalogo/productos/{p['id']}/precios", admin, precio="25000")
+    retrasar_precios(conn, delant["id"], trasera["id"], filtro["id"])  # ver el docstring del helper
     # stock en la sede del usuario: solo la pastilla delantera
     ent = post(
         client,

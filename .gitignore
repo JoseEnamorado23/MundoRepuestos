@@ -41,3 +41,6 @@ backoffice/e2e/capturas/
 backoffice/e2e/fixtures/
 test-results/
 playwright-report/
+
+# Backend: archivos generados por las pruebas e2e (PDF/XML de facturas simuladas)
+backend/.e2e-media/

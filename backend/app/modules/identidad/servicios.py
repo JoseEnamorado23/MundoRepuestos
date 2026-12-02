@@ -15,7 +15,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.errores import NoAutenticado
+from app.core.errores import NoAutenticado, PermisoDenegado
 from app.core.logs import ip_var, user_agent_var
 from app.core.seguridad import ahora, crear_jwt, nuevo_token_opaco, sha256_hex, verificar_secreto
 from app.modules.auditoria.servicios import registrar_accion, verificar_bloqueo
@@ -114,7 +114,8 @@ def revocar_sesiones_de(db: Session, empleado_id: uuid.UUID, motivo: str) -> int
 # --------------------------------------------------------------------------------------------------
 # login / refresh / logout
 # --------------------------------------------------------------------------------------------------
-def login(db: Session, usuario: str, password: str) -> tuple[Empleado, TokenPar]:
+def _validar_credenciales(db: Session, usuario: str, password: str) -> Empleado:
+    """Usuario y contraseña con bloqueo por intentos y auditoría. Lo comparten el login y la verificación de permiso."""
     cfg = get_settings()
     empleado = buscar_por_usuario(db, usuario)
     if empleado is not None:
@@ -137,9 +138,36 @@ def login(db: Session, usuario: str, password: str) -> tuple[Empleado, TokenPar]
             despues={"usuario": usuario[:80]},
         )
         raise NoAutenticado("Usuario o contraseña incorrectos.", code="credenciales_invalidas")
+    return empleado
+
+
+def login(db: Session, usuario: str, password: str) -> tuple[Empleado, TokenPar]:
+    empleado = _validar_credenciales(db, usuario, password)
     tokens = emitir_tokens(db, empleado)
     registrar_accion(db, "identidad.login_ok", actor_id=empleado.id)
     return empleado, tokens
+
+
+def verificar_permiso_con_credenciales(db: Session, usuario: str, password: str, permiso: str) -> Empleado:
+    """Comprueba EN EL SERVIDOR que `usuario`/`password` son válidos y que el empleado tiene `permiso`.
+
+    No emite tokens ni deja sesión. Lo usa el POS para proteger su configuración local (`admin.configuracion`): la
+    decisión la toma el servidor, no el cliente. Un permiso faltante queda auditado como denegado.
+    """
+    empleado = _validar_credenciales(db, usuario, password)
+    if permiso not in permisos_de(db, empleado.id):
+        registrar_accion(
+            db,
+            "identidad.verificacion_permiso",
+            actor_id=empleado.id,
+            resultado="denegado",
+            motivo="permiso_faltante",
+            despues={"permiso": permiso},
+        )
+        raise PermisoDenegado(f"Falta el permiso '{permiso}'.", code="permiso_denegado", permiso=permiso)
+    registrar_accion(db, "identidad.login_ok", actor_id=empleado.id)
+    registrar_accion(db, "identidad.verificacion_permiso", actor_id=empleado.id, despues={"permiso": permiso})
+    return empleado
 
 
 def refrescar(db: Session, refresh_plano: str) -> TokenPar:

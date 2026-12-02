@@ -9,13 +9,23 @@
 .destello-error { animation: destello-error .6s ease-out; }
 @media (prefers-reduced-motion: reduce) { .destello-ok, .destello-error { animation: none; } }
 
-/* Vista previa de la tirilla (80 mm / 58 mm) y su impresión con window.print */
-.tirilla { background: #fff; color: #000; font-family: var(--font-mono); font-size: 12px; line-height: 1.25; padding: 4mm; margin: 0 auto; }
-.tirilla.w80 { width: 80mm; }
-.tirilla.w58 { width: 58mm; font-size: 11px; }
+/* Vista previa de la tirilla (80 mm / 58 mm) y su impresión con window.print.
+   Courier: 1 carácter = 0,6 em. Con font-size 2,5 mm cada columna mide 1,5 mm: 48 columnas = 72 mm (área imprimible
+   de 80 mm) y 32 columnas = 48 mm (de 58 mm), igual que la impresora térmica con la fuente A. El texto ya viene
+   ajustado por palabras a ese ancho (`ajustarTirilla`): aquí NO se parte nada (white-space: pre). */
+.tirilla { background: #fff; color: #000; font-family: "Courier New", "Liberation Mono", Courier, monospace; font-size: 2.5mm; line-height: 1.25; margin: 0 auto; box-sizing: border-box; }
+.tirilla.w80 { width: 80mm; padding: 2mm 4mm; }
+.tirilla.w58 { width: 58mm; padding: 2mm 5mm; }
+.tirilla-texto { overflow: hidden; }
+.tirilla-linea { white-space: pre; }
+.tirilla-doble { font-size: 2em; line-height: 1.1; }
+.tirilla-alta { line-height: 2.5; }
+.tirilla-pantalla { zoom: 1.5; } /* solo en pantalla: legible en el modal; la impresión usa el tamaño real */
+/* Copia para imprimir: fuera de pantalla (se puede medir), visible solo al imprimir */
+.solo-impresion { position: fixed; left: -10000px; top: 0; width: max-content; pointer-events: none; }
 @media print {
-  body * { visibility: hidden !important; }
-  #zona-impresion, #zona-impresion * { visibility: visible !important; }
-  #zona-impresion { position: absolute; inset: 0; }
-  @page { margin: 0; }
+  html, body { height: auto !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  body > *:not(.solo-impresion) { display: none !important; }
+  .solo-impresion { position: static; left: auto; width: auto; display: block !important; }
+  .tirilla-corte { display: none; }
 }

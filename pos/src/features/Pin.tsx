@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { Delete, ScanLine, Settings } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { loginPin, turnoActual } from '@/api/pos'
 import { Aviso, Button, Cargando } from '@/components/ui'
 import { useEscaner } from '@/hooks'
@@ -12,7 +12,6 @@ const LARGO_PIN = 6
 
 /** Pantalla de PIN: teclado numérico grande (táctil y físico) o escaneo del carné. */
 export function Pin() {
-  const navegar = useNavigate()
   const { iniciar, fijarTurno, aviso } = useSesion()
   const [pin, setPin] = useState('')
 
@@ -28,7 +27,8 @@ export function Pin() {
         throw e
       }
     },
-    onSuccess: () => navegar('/', { replace: true }),
+    // Sin `onSuccess` que navegue: en cuanto `iniciar` fija la sesión, la guardia de /pin redirige sola y la pantalla
+    // final se monta una única vez. Un `navegar('/')` extra la desmontaba y remontaba (parpadeo que rompía el E2E).
     onError: () => setPin(''),
   })
 

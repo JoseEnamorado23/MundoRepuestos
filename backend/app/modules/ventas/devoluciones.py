@@ -24,6 +24,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
+from app.core import reloj
 from app.core.base import uuid7
 from app.core.dinero import r2
 from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNegocio
@@ -323,7 +324,7 @@ def confirmar_devolucion(db: Session, actor, datos) -> ResultadoDevolucion:
         pagos.append(dp)
     db.flush()
 
-    ahora_bd = db.scalar(select(func.clock_timestamp()))  # antes de tocar el estado: evita un autoflush a medias
+    ahora_bd = reloj.ahora_bd(db)  # antes de tocar el estado: evita un autoflush a medias
     dev.confirmada_at = ahora_bd
     dev.estado = "confirmada"
     db.flush()

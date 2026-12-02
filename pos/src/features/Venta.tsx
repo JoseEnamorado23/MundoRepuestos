@@ -11,6 +11,7 @@ import { aNumero, calcularCarrito, calcularLinea, formatoCantidad, formatoCOP } 
 import { mensajeHumano } from '@/lib/errores'
 import { sonidoError, sonidoOk } from '@/lib/sonido'
 import { cn } from '@/lib/utils'
+import { useAvisos } from '@/stores/avisos'
 import { useCarrito, type ItemProducto } from '@/stores/carrito'
 import { useConfig } from '@/stores/config'
 import { useIntentoVenta } from '@/stores/intentoVenta'
@@ -55,7 +56,10 @@ export function Venta() {
   const [sel, setSel] = useState(0)
   const [selLinea, setSelLinea] = useState(0)
   const [dialogo, setDialogo] = useState<Dialogo>(null)
-  const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string; n: number } | null>(null)
+  // Retroalimentación al agregar: destello de la línea + sonido (sin aviso de texto: el escáner agrega muchos seguidos).
+  // Los errores sí van a la pila de avisos (arriba a la derecha, se cierran solos).
+  const avisar = useAvisos((s) => s.avisar)
+  const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; productoId: string | null; n: number } | null>(null)
   const buscador = useRef<HTMLInputElement>(null)
   const listaCarrito = useRef<HTMLUListElement>(null)
 
@@ -80,8 +84,9 @@ export function Venta() {
   const totales = useMemo(() => calcularCarrito(carrito.lineas, carrito.descuentoGlobalPct), [carrito.lineas, carrito.descuentoGlobalPct])
   const lineaSel = carrito.lineas[selLinea]
 
-  function destello(tipo: 'ok' | 'error', texto: string) {
-    setAviso((a) => ({ tipo, texto, n: (a?.n ?? 0) + 1 }))
+  function destello(tipo: 'ok' | 'error', texto: string | null, productoId: string | null = null) {
+    setAviso((a) => ({ tipo, productoId, n: (a?.n ?? 0) + 1 }))
+    if (texto) avisar(texto, tipo === 'ok' ? 'ok' : 'error')
     if (sonido) (tipo === 'ok' ? sonidoOk : sonidoError)()
   }
 
@@ -90,7 +95,7 @@ export function Venta() {
     if (p.precio <= 0) return destello('error', `«${p.nombre}» no tiene precio vigente.`)
     carrito.agregar(p, cantidad)
     setSelLinea(Math.max(0, useCarrito.getState().lineas.length - 1))
-    destello('ok', `Agregado: ${p.nombre}`)
+    destello('ok', null, p.id)
   }
 
   // Escáner HID: ráfaga rápida + Enter, con el foco donde esté (si no hay un diálogo abierto)
@@ -264,7 +269,7 @@ export function Venta() {
       {/* ------------------------------------------------------------------ carrito */}
       <section
         key={aviso?.n}
-        className={cn('flex min-h-0 flex-col gap-3 rounded-xl', aviso && (aviso.tipo === 'ok' ? 'destello-ok' : 'destello-error'))}
+        className={cn('flex min-h-0 flex-col gap-3 rounded-xl', aviso?.tipo === 'error' && 'destello-error')}
         aria-label="Carrito"
         data-testid="carrito"
         data-ultimo={aviso?.tipo}
@@ -301,12 +306,12 @@ export function Venta() {
               const c = calcularLinea(l, carrito.descuentoGlobalPct)
               return (
                 <li
-                  key={l.producto.id}
+                  key={aviso?.tipo === 'ok' && aviso.productoId === l.producto.id ? `${l.producto.id}-${aviso.n}` : l.producto.id}
                   role="option"
                   aria-selected={i === selLinea}
                   data-testid="linea"
                   onClick={() => setSelLinea(i)}
-                  className={cn('flex flex-col gap-1 border-b border-borde px-3 py-2', i === selLinea && 'bg-superficie2 outline outline-2 -outline-offset-2 outline-acento')}
+                  className={cn('flex flex-col gap-1 border-b border-borde px-3 py-2', aviso?.tipo === 'ok' && aviso.productoId === l.producto.id && 'destello-ok', i === selLinea && 'bg-superficie2 outline outline-2 -outline-offset-2 outline-acento')}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold leading-tight">{l.producto.nombre}</p>
@@ -396,20 +401,6 @@ export function Venta() {
         <span><Kbd>F9</Kbd> Descuento total</span>
         <span><Kbd>Esc</Kbd> Limpiar / cancelar</span>
       </footer>
-
-      {aviso && (
-        <div
-          key={`aviso-${aviso.n}`}
-          role={aviso.tipo === 'error' ? 'alert' : 'status'}
-          data-testid={aviso.tipo === 'error' ? 'aviso-error' : 'aviso-ok'}
-          className={cn(
-            'pointer-events-none fixed bottom-14 left-1/2 z-30 -translate-x-1/2 rounded-xl border-2 bg-superficie px-5 py-3 text-lg font-bold shadow-xl',
-            aviso.tipo === 'ok' ? 'border-ok' : 'border-error text-error',
-          )}
-        >
-          {aviso.texto}
-        </div>
-      )}
 
       {/* ------------------------------------------------------------------ diálogos */}
       <Cobro abierto={dialogo === 'cobro'} onCerrar={() => setDialogo(null)} />

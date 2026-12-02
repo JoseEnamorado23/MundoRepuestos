@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/verificar-administrador": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Comprueba usuario, contraseña y el permiso admin.configuracion (sin abrir sesión)
+         * @description Lo usa el POS para proteger su configuración local: la decisión es del servidor, no del cliente.
+         */
+        post: operations["verificar_administrador_api_v1_auth_verificar_administrador_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -3394,6 +3414,10 @@ export interface components {
             fecha: string;
             hoy: components["schemas"]["TotalesDiaOut"];
             mismo_dia_semana_anterior: components["schemas"]["TotalesDiaOut"];
+            /** Comparacion Parcial */
+            comparacion_parcial: boolean;
+            /** Corte At */
+            corte_at: string | null;
             /** Variacion Pct */
             variacion_pct: string | null;
             /** Por Medio Pago */
@@ -5883,6 +5907,37 @@ export interface operations {
             };
         };
     };
+    verificar_administrador_api_v1_auth_verificar_administrador_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     refresh_api_v1_auth_refresh_post: {
         parameters: {
             query?: never;
@@ -6773,6 +6828,10 @@ export interface operations {
                 cajero_id?: string | null;
                 /** @description Backoffice: sede a consultar */
                 sede_id?: string | null;
+                /** @description Desde este día, inclusive (hora de Bogotá) */
+                desde?: string | null;
+                /** @description Hasta este día, inclusive (hora de Bogotá) */
+                hasta?: string | null;
                 /** @description Máximo de filas (1-200) */
                 limit?: number;
                 /** @description Filas a saltar */

@@ -151,7 +151,12 @@ def login_pos(
     status_code=201,
     summary="Autorización de supervisor por PIN: devuelve un autorizacion_id de un solo uso",
 )
-def crear_autorizacion(datos: AutorizacionIn, db: Db, sesion: SesionPosActual) -> AutorizacionOut:
+def crear_autorizacion(
+    datos: AutorizacionIn,
+    db: Db,
+    sesion: SesionPosActual,
+    _: Annotated[Actor, Depends(requiere_permiso("pos.acceder", canal="pos"))],
+) -> AutorizacionOut:
     with persistir_si_falla(db):
         a = svc.crear_autorizacion(
             db,

@@ -6,13 +6,14 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from app.core import reloj
 from app.core.config import get_settings
 from app.core.errores import NoAutenticado
 
@@ -22,7 +23,7 @@ _HASH_FALSO = _hasher.hash(secrets.token_urlsafe(16))
 
 
 def ahora() -> datetime:
-    return datetime.now(UTC)
+    return reloj.ahora()  # la hora real salvo en el generador del historial demo (ver app/core/reloj.py)
 
 
 # --- contraseñas y PIN -------------------------------------------------------------------------

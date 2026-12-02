@@ -48,14 +48,14 @@ export async function entrar(page: Page, pin: string) {
   await page.keyboard.press('Enter')
 }
 
-/** Abre el turno si hace falta (con la sesión de un cajero). */
+/** Abre el turno si hace falta (con la sesión de un cajero). Decide por la RUTA ya estable, no por dos lecturas de visibilidad. */
 export async function asegurarTurno(page: Page, base = '50000') {
-  await expect(page.getByTestId('turno-base').or(page.getByTestId('buscador'))).toBeVisible()
-  if (await page.getByTestId('turno-base').isVisible()) {
+  await expect(page).toHaveURL(/#\/(turno|venta)$/)
+  if (/#\/turno$/.test(page.url())) {
     await page.getByTestId('turno-base').fill(base)
     await page.getByTestId('turno-abrir').click()
-    await expect(page.getByTestId('buscador')).toBeVisible()
   }
+  await expect(page.getByTestId('buscador')).toBeVisible()
 }
 
 /** Busca y agrega el primer resultado al carrito. */

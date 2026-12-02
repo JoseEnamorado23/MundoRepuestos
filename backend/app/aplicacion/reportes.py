@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Date, String, and_, case, cast, func, literal, literal_column, select, union_all
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.errores import ReglaNegocio
 from app.modules.auditoria.models import Revision
 from app.modules.cajas.models import Caja, Turno
@@ -41,7 +42,7 @@ AGRUPACIONES = ("dia", "producto", "categoria", "marca", "vendedor")
 
 
 def hoy() -> date:
-    return datetime.now(TZ).date()
+    return reloj.hoy()
 
 
 def rango(desde: date, hasta: date) -> tuple[datetime, datetime]:
@@ -64,8 +65,11 @@ def _d(x) -> Decimal:
 
 
 # ------------------------------------------------------------------------------------------------ Hoy
-def _totales_dia(db: Session, sede_id: uuid.UUID, dia: date) -> dict:
+def _totales_dia(db: Session, sede_id: uuid.UUID, dia: date, hasta: datetime | None = None) -> dict:
+    """Totales del día de negocio; con `hasta` solo cuenta lo ocurrido ANTES de ese instante (comparación justa)."""
     ini, fin = rango(dia, dia)
+    if hasta is not None:
+        fin = min(fin, hasta)
     n, total = db.execute(
         select(func.count(Venta.id), func.coalesce(func.sum(Venta.total), 0)).where(
             Venta.sede_id == sede_id,
@@ -94,8 +98,14 @@ def _totales_dia(db: Session, sede_id: uuid.UUID, dia: date) -> dict:
 def resumen_hoy(db: Session, sede_id: uuid.UUID, fecha: date | None = None) -> dict:
     dia = fecha or hoy()
     ini, fin = rango(dia, dia)
-    actual = _totales_dia(db, sede_id, dia)
-    anterior = _totales_dia(db, sede_id, dia - timedelta(days=7))
+    # Comparación justa: si «hoy» está en curso, el mismo día de la semana anterior se corta a la MISMA hora local.
+    # Un día pasado (o futuro) se compara completo contra completo.
+    ahora = reloj.ahora()
+    parcial = dia == ahora.astimezone(TZ).date()
+    corte = ahora if parcial else None
+    corte_anterior = (ahora.astimezone(TZ) - timedelta(days=7)).astimezone(UTC) if parcial else None
+    actual = _totales_dia(db, sede_id, dia, corte)
+    anterior = _totales_dia(db, sede_id, dia - timedelta(days=7), corte_anterior)
     variacion = None
     if anterior["total"] > 0:
         variacion = ((actual["total"] - anterior["total"]) / anterior["total"] * 100).quantize(Decimal("0.1"))
@@ -212,6 +222,8 @@ def resumen_hoy(db: Session, sede_id: uuid.UUID, fecha: date | None = None) -> d
         "fecha": dia,
         "hoy": actual,
         "mismo_dia_semana_anterior": anterior,
+        "comparacion_parcial": parcial,
+        "corte_at": ahora if parcial else None,
         "variacion_pct": variacion,
         "por_medio_pago": por_medio,
         "por_vendedor": por_vendedor,

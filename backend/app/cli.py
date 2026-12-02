@@ -26,7 +26,7 @@ from app.core.db import cargar_modelos, sesion
 from app.core.errores import ErrorDominio
 
 # comandos que pueden correr antes de que exista el nodo de la sede
-ARRANQUE = {"inicializar", "nodos", "datos-demo"}
+ARRANQUE = {"inicializar", "nodos", "datos-demo", "demo-reiniciar"}
 
 
 def _error(msg: str, codigo: int = 1) -> int:
@@ -122,6 +122,8 @@ def inicializar(args: argparse.Namespace) -> int:
 def datos_demo(args: argparse.Namespace) -> int:
     from app.aplicacion.demo import EMPLEADOS_DEMO, sembrar
 
+    if args.historial:
+        return datos_demo_historial(args)
     try:
         with sesion() as db:
             r = sembrar(db, catalogo=args.catalogo)
@@ -146,6 +148,45 @@ def datos_demo(args: argparse.Namespace) -> int:
         )
     print("Copie NODO_ID en .env (y deje MODE=edge) para usar este nodo en la API.")
     return 0
+
+
+def datos_demo_historial(args: argparse.Namespace) -> int:
+    """`datos-demo --historial --dias N`: base + catálogo fechados antes del inicio y N días de operación."""
+    import logging
+
+    from app.aplicacion import historial_demo
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    try:
+        r = historial_demo.generar(dias=args.dias)
+    except ErrorDominio as e:
+        return _error(f"Error: {e.detail}")
+    if r.ya_existia:
+        print(
+            "La sede ya tiene ventas confirmadas: no se genera historial (use `demo-reiniciar` para empezar de cero)."
+        )
+        return 0
+    print(
+        f"Historial {r.desde} → {r.hasta}: {r.ventas} ventas ({r.total_vendido:,.0f} COP), {r.turnos} turnos, "
+        f"{r.devoluciones} devoluciones, {r.retiros} retiros, {r.entradas} entradas de mercancía, "
+        f"{r.rechazadas} FE rechazadas, {r.omitidas} ventas omitidas."
+    )
+    print(
+        f"Revisiones posteriores sin revisar: {r.revisiones_pendientes}. Solicitud remota pendiente: {r.solicitud_remota_id}"
+    )
+    if r.token_dispositivo:
+        print(f"Dispositivo «{r.dispositivo_nombre}» creado; token (solo se muestra ahora): {r.token_dispositivo}")
+    print(f"NODO_ID (nodo edge) = {r.nodo_edge_id}   caja_id = {r.caja_id}   sede_id = {r.sede_id}")
+    return 0
+
+
+def demo_reiniciar(args: argparse.Namespace) -> int:
+    from app.demo_reinicio import reiniciar
+
+    try:
+        return reiniciar(dias=args.dias)
+    except ErrorDominio as e:
+        return _error(f"Error: {e.detail}")
 
 
 def inventario_verificar(args: argparse.Namespace) -> int:
@@ -360,7 +401,20 @@ def construir_parser() -> argparse.ArgumentParser:
         help="Siembra empresa, sede, nodo edge, bodega, caja, 3 empleados y 5 clientes (idempotente)",
     )
     p.add_argument("--catalogo", action="store_true", help="Carga además ~300 repuestos realistas con stock y precios")
+    p.add_argument(
+        "--historial",
+        action="store_true",
+        help="Genera ~60 días de operación realista (incluye el catálogo, fechado antes del inicio). Solo BD recién creada",
+    )
+    p.add_argument("--dias", type=int, default=60, help="Días de historial con --historial (7-366; por defecto 60)")
     p.set_defaults(func=datos_demo)
+
+    p = sub.add_parser(
+        "demo-reiniciar",
+        help="Borra y recrea la BD dedicada «mundorepuestos_demo» con catálogo e historial (pide confirmación)",
+    )
+    p.add_argument("--dias", type=int, default=60, help="Días de historial (7-366; por defecto 60)")
+    p.set_defaults(func=demo_reiniciar)
 
     p = sub.add_parser("inventario", help="Herramientas de inventario")
     ns = p.add_subparsers(dest="accion", required=True)

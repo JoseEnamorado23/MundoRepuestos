@@ -12,10 +12,11 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.config import NODO_NUBE_ID, get_settings
 from app.core.errores import Conflicto, NoEncontrado, ReglaNegocio
 from app.core.utiles import snapshot
@@ -638,7 +639,7 @@ def fijar_precio(
     lista = db.get(ListaPrecio, lista_precio_id) if lista_precio_id else lista_predeterminada(db)
     if lista is None:
         raise ReglaNegocio("La lista de precios no existe.", code="lista_invalida")
-    ahora: datetime = db.scalar(select(func.clock_timestamp()))
+    ahora: datetime = reloj.ahora_bd(db)
     abierto = db.scalar(
         select(Precio)
         .where(
@@ -689,7 +690,7 @@ def precio_vigente(
 ) -> Precio | None:
     """Precio vigente en `en` (por defecto ahora). El de la sede tiene prioridad sobre el general (sede NULL)."""
     lista_id = lista_precio_id or lista_predeterminada(db).id
-    instante = en or db.scalar(select(func.clock_timestamp()))  # no now(): sería el inicio de la transacción
+    instante = en or reloj.ahora_bd(db)  # no now(): sería el inicio de la transacción
     stmt = (
         select(Precio)
         .where(

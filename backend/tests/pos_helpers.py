@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.cajas import servicios as svc_cajas
@@ -143,7 +143,9 @@ def producto(
         producto_id=pid,
         lista_precio_id=f.LISTA_GENERAL,
         precio=Decimal(precio),
-        vigente_desde=datetime.now(UTC) - timedelta(days=1),
+        vigente_desde=conn.scalar(
+            text("SELECT clock_timestamp() - interval '1 day'")
+        ),  # reloj de la BD, no el de Python
     )
     if stock is not None:
         inv.stock_inicial(

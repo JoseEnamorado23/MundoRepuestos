@@ -5,14 +5,11 @@ const fmtCOP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'CO
 const fmtNum = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 })
 const fmtPct = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 const fmtFecha = new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, day: '2-digit', month: 'short', year: 'numeric' })
-const fmtFechaHora = new Intl.DateTimeFormat('es-CO', {
-  timeZone: ZONA,
-  day: '2-digit',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const fmtHora = new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, hour: '2-digit', minute: '2-digit' })
+// Se arman por partes (no con `format().replace(...)`): según la versión de ICU el texto trae «12 de nov», espacios duros
+// o «p. m.» con/sin puntos, y quitar puntos a ciegas dejaba «02:09 p m».
+const FECHA_HORA = { timeZone: ZONA, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true } as const
+const fmtFechaHora = new Intl.DateTimeFormat('es-CO', FECHA_HORA)
+const fmtHora = new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, hour: 'numeric', minute: '2-digit', hour12: true })
 const fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' })
 
 export function aNumero(v: string | number | null | undefined): number {
@@ -47,15 +44,30 @@ export function formatoFecha(v: string | Date | null | undefined): string {
   return d ? fmtFecha.format(d).replace(/\./g, '') : '—'
 }
 
-/** "12 nov, 03:45 p. m." */
-export function formatoFechaHora(v: string | Date | null | undefined): string {
-  const d = aFecha(v)
-  return d ? fmtFechaHora.format(d).replace(/\./g, '').replace(/ /g, ' ') : '—'
+function partes(fmt: Intl.DateTimeFormat, d: Date): Record<string, string> {
+  return Object.fromEntries(fmt.formatToParts(d).map((p) => [p.type, p.value]))
 }
 
+/** «a. m.» / «p. m.» siempre con puntos y un espacio normal, venga como venga de ICU («PM», «p. m.», «p. m.»). */
+function jornada(valor: string | undefined): string {
+  const m = /^\s*([ap])\.?\s*m\.?\s*$/i.exec(valor ?? '')
+  return m ? `${m[1]!.toLowerCase()}. m.` : (valor ?? '').trim()
+}
+
+/** «2:09 p. m.» (12 horas, sin cero a la izquierda: lo que se lee en un tiquete o en pantalla). */
 export function formatoHora(v: string | Date | null | undefined): string {
   const d = aFecha(v)
-  return d ? fmtHora.format(d).replace(/ /g, ' ') : '—'
+  if (!d) return '—'
+  const p = partes(fmtHora, d)
+  return `${p.hour}:${p.minute} ${jornada(p.dayPeriod)}`
+}
+
+/** «12 nov, 2:09 p. m.» (día y hora de Bogotá; el año no se muestra: use `formatoFecha` si hace falta). */
+export function formatoFechaHora(v: string | Date | null | undefined): string {
+  const d = aFecha(v)
+  if (!d) return '—'
+  const p = partes(fmtFechaHora, d)
+  return `${p.day} ${p.month!.replace(/\./g, '')}, ${p.hour}:${p.minute} ${jornada(p.dayPeriod)}`
 }
 
 /** "2026-11-12" del día calendario de Bogotá (lo que el backend espera en `fecha`, `desde`, `hasta`). */

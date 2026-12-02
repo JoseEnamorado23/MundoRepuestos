@@ -1,10 +1,10 @@
 // Ventas en espera: suspender el carrito con una nota, retomarlo desde la lista de la sede, "Enviar a caja" del modo
 // vendedor y el aviso casi en tiempo real (polling) que ve la caja cuando llega una venta nueva.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, ClipboardList, Send, Trash2 } from 'lucide-react'
+import { ClipboardList, Send, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { descartarEspera, listarEspera, obtenerEspera, suspenderVenta, type EsperaResumen } from '@/api/pos'
-import { Aviso, Button, Campo, Cargando, Input, Modal } from '@/components/ui'
+import { Aviso, Button, Campo, Cargando, Input, Modal, PilaAvisos } from '@/components/ui'
 import { carritoDeEspera, cuerpoEspera, esperasNuevas, textoVencimiento } from '@/lib/espera'
 import { mensajeHumano } from '@/lib/errores'
 import { nuevoId } from '@/lib/id'
@@ -66,29 +66,11 @@ export function VigilanteEspera() {
   return null
 }
 
-/** Avisos flotantes (esquina superior derecha). */
+/** Avisos flotantes (arriba a la derecha); se cierran solos. */
 export function Avisos() {
   const items = useAvisos((s) => s.items)
   const quitar = useAvisos((s) => s.quitar)
-  if (!items.length) return null
-  return (
-    <div className="pointer-events-none fixed right-4 top-20 z-[60] flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2" data-testid="avisos">
-      {items.map((a) => (
-        <div
-          key={a.id}
-          role="status"
-          data-testid="aviso-espera"
-          className="pointer-events-auto flex items-start gap-2 rounded-xl border-2 border-acento bg-superficie p-3 shadow-xl"
-        >
-          <Bell className="mt-0.5 size-5 shrink-0 text-acento" aria-hidden />
-          <p className="flex-1 text-base font-semibold">{a.texto}</p>
-          <Button variante="fantasma" tamano="icono" className="min-h-8 min-w-8" aria-label="Cerrar aviso" onClick={() => quitar(a.id)}>
-            ×
-          </Button>
-        </div>
-      ))}
-    </div>
-  )
+  return <PilaAvisos items={items} onQuitar={quitar} />
 }
 
 // ------------------------------------------------------------------------------------------------ suspender

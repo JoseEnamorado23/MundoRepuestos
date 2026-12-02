@@ -313,16 +313,15 @@ def test_el_precio_de_prueba_no_depende_del_reloj_de_la_bd(conn, db, pos):
     a = producto(conn, db, pm, "Filtro", "10000")
     margen = _uno(
         conn,
-        "SELECT extract(epoch FROM clock_timestamp() - vigente_desde) FROM catalogo.precios WHERE producto_id = :p",
+        "SELECT extract(epoch FROM now() - vigente_desde) FROM catalogo.precios WHERE producto_id = :p",
         p=a,
     )
     assert margen > 3600  # al menos una hora de margen, muy por encima de cualquier salto de reloj
-    # y, de hecho, una sensibilidad real: un precio que SÍ rija desde el futuro cercano no se ve (sin_precio)
+    # y, de hecho, una sensibilidad real: un precio que SÍ rija desde el futuro no se ve (sin_precio). Regla de vigencias:
+    # se compara contra el now() de la BD con un margen holgado (un día), nunca con segundos que un salto del reloj anula.
     futuro = producto(conn, db, pm, "Filtro futuro", "10000")
     conn.execute(
-        text(
-            "UPDATE catalogo.precios SET vigente_desde = clock_timestamp() + interval '5 seconds' WHERE producto_id = :p"
-        ),
+        text("UPDATE catalogo.precios SET vigente_desde = now() + interval '1 day' WHERE producto_id = :p"),
         {"p": futuro},
     )
     r = cajero.vender([linea(futuro)], [efectivo(10000)])

@@ -1,0 +1,116 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`la tirilla ya ajustada (lo que ven vista previa, PDF y ESC/POS) > 58 mm: instantánea de las líneas 1`] = `
+"         MundoRepuestos
+         Mi Empresa SAS
+        NIT 900000001-7
+         Sede Principal
+         Cra 10 # 20-30
+        Tel. 6011234567
+--------------------------------
+  FACTURA ELECTRÓNICA DE VENTA
+       No. SETP990000123
+     Autorización DIAN No.
+   18760000001 del 31/12/2025
+ prefijo SETP del 990000000 al
+    995000000 vigente hasta
+           31/12/2026
+--------------------------------
+Ticket                 C1-000007
+Fecha           07/11/2026 10:30
+Caja                      Caja 1
+Cajero             Carlos Cajero
+Cliente: Consumidor final
+--------------------------------
+Filtro de aire Mann-Filter C
+197/70 — Spark
+  2 x $ 45.900          $ 91.800
+Kit de distribución (correa +
+tensor + rodillo)
+  2 x $ 45.900          $ 91.800
+Amortiguador delantero izquierdo
+gas Monroe OESpectrum Chevrolet
+Spark GT 2014
+  2 x $ 45.900          $ 91.800
+SUPERCALIFRAGILISTICOESPIALIDOSO
+REPUESTOUNIVERSALDEGRANTAMANO-00
+01234567890
+  2 x $ 45.900          $ 91.800
+--------------------------------
+Subtotal                $ 89.076
+Descuentos              -$ 1.800
+IVA 19%                 $ 16.924
+TOTAL                  $ 106.200
+--------------------------------
+Efectivo               $ 110.000
+Cambio                   $ 3.800
+--------------------------------
+CUFE:
+a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6
+a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2
+a3b4c5d6a7b8c9d0e1f2a3b4c5d6
+
+[QR https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc123]
+
+[CODE128 C1-000007]
+
+    ¡Gracias por su compra!
+         MundoRepuestos
+
+
+"
+`;
+
+exports[`la tirilla ya ajustada (lo que ven vista previa, PDF y ESC/POS) > 80 mm: instantánea de las líneas 1`] = `
+"                 MundoRepuestos
+                 Mi Empresa SAS
+                NIT 900000001-7
+                 Sede Principal
+                 Cra 10 # 20-30
+                Tel. 6011234567
+------------------------------------------------
+          FACTURA ELECTRÓNICA DE VENTA
+               No. SETP990000123
+Autorización DIAN No. 18760000001 del 31/12/2025
+prefijo SETP del 990000000 al 995000000 vigente
+                hasta 31/12/2026
+------------------------------------------------
+Ticket                                 C1-000007
+Fecha                           07/11/2026 10:30
+Caja                                      Caja 1
+Cajero                             Carlos Cajero
+Cliente: Consumidor final
+------------------------------------------------
+Filtro de aire Mann-Filter C 197/70 — Spark
+  2 x $ 45.900                          $ 91.800
+Kit de distribución (correa + tensor + rodillo)
+  2 x $ 45.900                          $ 91.800
+Amortiguador delantero izquierdo gas Monroe
+OESpectrum Chevrolet Spark GT 2014
+  2 x $ 45.900                          $ 91.800
+SUPERCALIFRAGILISTICOESPIALIDOSOREPUESTOUNIVERSA
+LDEGRANTAMANO-0001234567890
+  2 x $ 45.900                          $ 91.800
+------------------------------------------------
+Subtotal                                $ 89.076
+Descuentos                              -$ 1.800
+IVA 19%                                 $ 16.924
+TOTAL                                  $ 106.200
+------------------------------------------------
+Efectivo                               $ 110.000
+Cambio                                   $ 3.800
+------------------------------------------------
+CUFE:
+a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4
+c5d6a7b8c9d0e1f2a3b4c5d6a7b8c9d0e1f2a3b4c5d6
+
+[QR https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc123]
+
+[CODE128 C1-000007]
+
+            ¡Gracias por su compra!
+                 MundoRepuestos
+
+
+"
+`;

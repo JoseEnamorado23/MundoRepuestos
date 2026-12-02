@@ -18,6 +18,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.dinero import r2
 from app.core.errores import ReglaNegocio
 from app.modules.auditoria.servicios import registrar_accion
@@ -39,7 +40,7 @@ def resolucion_para(
     db: Session, empresa_id: uuid.UUID, sede_id: uuid.UUID, caja_id: uuid.UUID | None, tipo: str
 ) -> ResolucionNumeracion:
     """Resolución activa y vigente del tipo: la de la caja, si no la de la sede, si no la de la empresa."""
-    hoy = date.today()
+    hoy = reloj.hoy()
     candidatas = db.scalars(
         select(ResolucionNumeracion).where(
             ResolucionNumeracion.empresa_id == empresa_id,

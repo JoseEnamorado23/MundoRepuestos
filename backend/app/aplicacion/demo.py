@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aplicacion import catalogo_demo
+from app.core import reloj
 from app.core.config import get_settings
 from app.core.errores import ReglaNegocio
 from app.modules.auditoria.servicios import registrar_accion
@@ -143,7 +144,7 @@ def sembrar(db: Session, *, catalogo: bool = False) -> ResultadoDemo:
             caja = svc_cajas.crear_caja(db, sede_id, "C1", "Caja 1", bodega.id, actor_id=None)
             creados.append("caja")
 
-        hoy = date.today()
+        hoy = reloj.hoy()
         for tipo, prefijo in (("FE", "DEMO"), ("NC", "DNC")):
             existe = db.scalar(
                 select(ResolucionNumeracion.id).where(

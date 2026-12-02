@@ -10,8 +10,10 @@ from decimal import Decimal
 
 import pytest
 from openpyxl import load_workbook
+from sqlalchemy import text
 
 from app.aplicacion import reportes
+from app.core import reloj
 from app.modules.catalogo import etiquetas
 from tests.api_helpers import bearer, token_de
 from tests.pos_helpers import API, Cliente, construir_pos, efectivo, linea, producto
@@ -94,6 +96,35 @@ def test_hoy_compara_con_el_mismo_dia_de_la_semana_anterior(mundo):
     assert h["hoy"]["num_ventas"] == 0
     assert h["mismo_dia_semana_anterior"]["num_ventas"] == 2
     assert D(h["variacion_pct"]) == D("-100.0")
+
+
+def test_hoy_en_curso_se_compara_con_la_semana_pasada_hasta_la_misma_hora(mundo, conn):
+    """Comparación justa: lo de la semana pasada posterior a la hora actual NO cuenta (las ventas son inmutables, así
+    que se mueve el RELOJ una semana adelante, entre la primera y la segunda venta)."""
+    pm, admin, _cajero, _client, datos = mundo
+    t1, t2 = (
+        conn.execute(
+            text("SELECT confirmada_at FROM ventas.ventas WHERE id = :id"), {"id": datos[k]["id"]}
+        ).scalar_one()
+        for k in ("v1", "v2")
+    )
+    assert t1 < t2
+    ahora = t1 + (t2 - t1) / 2 + timedelta(days=7)  # «hoy» es dentro de 7 días, a una hora entre las dos ventas
+    with reloj.fijar(ahora):
+        h = admin.get("/reportes/hoy", params={"sede_id": pm.sede}).json()
+        completo = admin.get("/reportes/hoy", params={"sede_id": pm.sede, "fecha": reloj.hoy().isoformat()}).json()
+    assert h["comparacion_parcial"] is True and h["corte_at"] is not None
+    assert h["hoy"]["num_ventas"] == 0
+    assert h["mismo_dia_semana_anterior"]["num_ventas"] == 1  # solo v1: v2 es posterior a esta hora
+    assert D(h["mismo_dia_semana_anterior"]["total"]) == D("30000")
+    assert D(h["variacion_pct"]) == D("-100.0")
+    assert completo["comparacion_parcial"] is True  # la fecha pedida es el «hoy» del reloj
+    # un día cerrado se compara completo contra completo (las dos ventas)
+    cerrado = admin.get(
+        "/reportes/hoy", params={"sede_id": pm.sede, "fecha": (reportes.hoy() + timedelta(days=7)).isoformat()}
+    ).json()
+    assert cerrado["comparacion_parcial"] is False and cerrado["corte_at"] is None
+    assert cerrado["mismo_dia_semana_anterior"]["num_ventas"] == 2
 
 
 def test_hoy_exige_permiso_y_canal_backoffice(mundo):

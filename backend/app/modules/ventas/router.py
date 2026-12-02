@@ -6,9 +6,10 @@ Los routers solo validan la entrada, llaman al caso de uso (`app.aplicacion`) y 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel
@@ -47,6 +48,7 @@ class MotivoOut(BaseModel):
     nombre: str
 
 
+ZONA_NEGOCIO = ZoneInfo("America/Bogota")
 router = APIRouter(prefix="/pos", tags=["ventas"])
 Vende = Annotated[Actor, Depends(requiere_permiso("pos.vender", canal="pos"))]
 # Cobrar (confirmar la venta, también una que estaba en espera) y devolver exigen `pos.cobrar` ADEMÁS de ser el dueño
@@ -134,8 +136,14 @@ def listar_ventas(
     vendedor_id: Annotated[uuid.UUID | None, Query(description="Solo las armadas por este vendedor")] = None,
     cajero_id: Annotated[uuid.UUID | None, Query(description="Solo las cobradas por este cajero")] = None,
     sede_id: Annotated[uuid.UUID | None, Query(description="Backoffice: sede a consultar")] = None,
+    desde: Annotated[date | None, Query(description="Desde este día, inclusive (hora de Bogotá)")] = None,
+    hasta: Annotated[date | None, Query(description="Hasta este día, inclusive (hora de Bogotá)")] = None,
 ):
     sede = _sede(db, actor, sede_id)
+    if desde is not None and hasta is not None and hasta < desde:
+        raise ReglaNegocio("'hasta' no puede ser anterior a 'desde'.", code="rango_invalido")
+    ini = datetime.combine(desde, time.min, tzinfo=ZONA_NEGOCIO) if desde else None
+    fin = datetime.combine(hasta + timedelta(days=1), time.min, tzinfo=ZONA_NEGOCIO) if hasta else None
     caja_id = None
     if turno_actual:
         if actor.pos is None:
@@ -144,7 +152,15 @@ def listar_ventas(
     elif actor.pos is not None and turno_id is None:
         caja_id = actor.pos.caja_id  # el POS ve las ventas de su caja
     consulta = svc.consulta_ventas(
-        db, sede, turno_id=turno_id, q=q, caja_id=caja_id, vendedor_id=vendedor_id, cajero_id=cajero_id
+        db,
+        sede,
+        turno_id=turno_id,
+        q=q,
+        caja_id=caja_id,
+        vendedor_id=vendedor_id,
+        cajero_id=cajero_id,
+        confirmada_desde=ini,
+        confirmada_antes_de=fin,
     )
     filas, total = paginar(db, consulta, pag, scalars=False)
     fiscales = uc.estados_fiscales(db, [v.id for v, _ in filas])

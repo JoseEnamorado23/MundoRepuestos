@@ -19,12 +19,13 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import reloj
 from app.core.base import uuid7
 from app.core.dinero import Linea, Totales, calcular_linea, calcular_totales, r2, r4
 from app.core.errores import Conflicto, NoEncontrado, PermisoDenegado, ReglaNegocio
@@ -101,7 +102,7 @@ def _tercero_valido(db: Session, tercero_id: uuid.UUID | None) -> Tercero:
 
 
 def _precios_vigentes(db: Session, producto_ids: set[uuid.UUID], sede_id: uuid.UUID, lista_id: uuid.UUID) -> dict:
-    instante = db.scalar(select(func.clock_timestamp()))
+    instante = reloj.ahora_bd(db)
     filas = db.scalars(
         select(Precio)
         .where(
@@ -347,7 +348,7 @@ def confirmar_venta(db: Session, actor, datos) -> ResultadoVenta:
         (x for x in armado.lineas if x.producto.es_inventariable), key=lambda x: (str(x.producto.id), x.numero)
     )
     existencias = inv.bloquear_existencias(db, bodega.id, [x.producto.id for x in inventariables])
-    ocurrido = db.scalar(select(func.clock_timestamp()))  # una sola lectura del reloj de la BD para todo el kardex
+    ocurrido = reloj.ahora_bd(db)  # una sola lectura del reloj de la BD para todo el kardex
     for ln in inventariables:
         ex = existencias[ln.producto.id]
         estimado = ex.cantidad < ln.cantidad or ex.costo_promedio == 0
@@ -424,7 +425,7 @@ def confirmar_venta(db: Session, actor, datos) -> ResultadoVenta:
 
     # --- congelar: número interno y estado ---
     venta.numero_interno = db.scalar(select(func.cajas.siguiente_numero_interno(caja.id)))
-    venta.confirmada_at = db.scalar(select(func.clock_timestamp()))
+    venta.confirmada_at = reloj.ahora_bd(db)
     venta.estado = "confirmada"
     db.flush()
 
@@ -684,8 +685,11 @@ def consulta_ventas(
     caja_id: uuid.UUID | None = None,
     vendedor_id: uuid.UUID | None = None,
     cajero_id: uuid.UUID | None = None,
+    confirmada_desde: datetime | None = None,
+    confirmada_antes_de: datetime | None = None,
 ):
-    """SELECT de ventas confirmadas (para paginar) con el nombre del cliente. `q`: nº interno exacto o texto del cliente."""
+    """SELECT de ventas confirmadas (para paginar) con el nombre del cliente. `q`: nº interno exacto o texto del cliente.
+    `confirmada_desde` (incluido) y `confirmada_antes_de` (excluido) acotan el instante de confirmación."""
     stmt = (
         select(Venta, Tercero.nombre_completo.label("cliente"))
         .join(Tercero, Tercero.id == Venta.tercero_id)
@@ -700,6 +704,10 @@ def consulta_ventas(
         stmt = stmt.where(Venta.vendedor_id == vendedor_id)
     if cajero_id is not None:
         stmt = stmt.where(Venta.cajero_id == cajero_id)
+    if confirmada_desde is not None:
+        stmt = stmt.where(Venta.confirmada_at >= confirmada_desde)
+    if confirmada_antes_de is not None:
+        stmt = stmt.where(Venta.confirmada_at < confirmada_antes_de)
     if q and q.strip():
         q = q.strip()
         ticket = _CODIGO_TICKET.match(q)  # «C1-000001»: el código de barras del ticket (caja + nº interno)

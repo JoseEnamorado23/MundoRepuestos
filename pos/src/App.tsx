@@ -62,7 +62,12 @@ export function App() {
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
         <Routes>
-          <Route path="/" element={<Navigate to={inicio} replace />} />
+          {/* Mientras se consulta el turno la URL se queda en «/»: pasar un instante por /turno aunque haya turno abierto
+              hacía parpadear «Abrir turno» y confundía a quien (o lo que) mirara la ruta. */}
+          <Route
+            path="/"
+            element={sesion && turnoCargando ? <Cargando texto="Consultando el turno…" /> : <Navigate to={inicio} replace />}
+          />
           <Route path="/config" element={guardia('config', <Configuracion />)} />
           <Route path="/pin" element={guardia('pin', <Pin />)} />
           <Route path="/turno" element={guardia('turno', <AperturaTurno />)} />

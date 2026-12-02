@@ -7,15 +7,16 @@ import { Link } from 'react-router-dom'
 import { Cifra, EstadoConsulta, Pagina, Tarjeta } from '@/componentes/comunes'
 import { api, datos } from '@/lib/api'
 import { useSedeActual } from '@/lib/consultas'
+import { etiquetaComparacion, textoAlerta } from '@/lib/hoy'
 import { useSesion } from '@/lib/sesion'
 
 const ALERTAS = [
-  { clave: 'solicitudes_autorizacion', texto: 'solicitudes de autorización por aprobar', ruta: '/aprobaciones', permiso: 'autorizaciones.aprobar' },
-  { clave: 'inventario_pendiente_aprobacion', texto: 'movimientos de inventario por aprobar', ruta: '/aprobaciones', permiso: 'inventario.aprobar' },
-  { clave: 'revisiones_pendientes', texto: 'revisiones posteriores pendientes', ruta: '/aprobaciones', permiso: 'revisiones.gestionar' },
-  { clave: 'fiscal_rechazados', texto: 'documentos rechazados por la DIAN', ruta: '/facturacion', permiso: 'fiscal.ver' },
-  { clave: 'fiscal_abiertas', texto: 'documentos fiscales sin resolver', ruta: '/facturacion', permiso: 'fiscal.ver' },
-  { clave: 'stock_bajo', texto: 'productos por debajo del mínimo', ruta: '/inventario', permiso: 'inventario.ver' },
+  { clave: 'solicitudes_autorizacion', uno: 'solicitud de autorización por aprobar', texto: 'solicitudes de autorización por aprobar', ruta: '/aprobaciones', permiso: 'autorizaciones.aprobar' },
+  { clave: 'inventario_pendiente_aprobacion', uno: 'movimiento de inventario por aprobar', texto: 'movimientos de inventario por aprobar', ruta: '/aprobaciones', permiso: 'inventario.aprobar' },
+  { clave: 'revisiones_pendientes', uno: 'revisión posterior pendiente', texto: 'revisiones posteriores pendientes', ruta: '/aprobaciones', permiso: 'revisiones.gestionar' },
+  { clave: 'fiscal_rechazados', uno: 'documento rechazado por la DIAN', texto: 'documentos rechazados por la DIAN', ruta: '/facturacion', permiso: 'fiscal.ver' },
+  { clave: 'fiscal_abiertas', uno: 'documento fiscal sin resolver', texto: 'documentos fiscales sin resolver', ruta: '/facturacion', permiso: 'fiscal.ver' },
+  { clave: 'stock_bajo', uno: 'producto por debajo del mínimo', texto: 'productos por debajo del mínimo', ruta: '/inventario', permiso: 'inventario.ver' },
 ] as const
 
 export default function Hoy() {
@@ -28,6 +29,8 @@ export default function Hoy() {
   })
   const h = q.data
   const variacion = h?.variacion_pct != null ? aNumero(h.variacion_pct) : null
+  // «vs. jueves pasado a esta hora»: si el día está en curso se compara hasta la misma hora; si no, día completo.
+  const rotuloComparacion = h ? etiquetaComparacion(h.fecha, h.comparacion_parcial) : ''
 
   return (
     <Pagina titulo="Hoy" descripcion={nombre ? `${nombre} · ${h?.fecha ?? ''}` : h?.fecha}>
@@ -46,7 +49,7 @@ export default function Hoy() {
                 >
                   <AlertTriangle className="size-5 shrink-0 text-aviso" aria-hidden />
                   <span>
-                    <b className="num">{h.alertas[a.clave]}</b> {a.texto}
+                    <b className="num">{h.alertas[a.clave]}</b> {textoAlerta(h.alertas[a.clave], a)}
                   </span>
                 </Link>
               ))}
@@ -56,7 +59,7 @@ export default function Hoy() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Cifra rotulo="Ventas de hoy" valor={formatoCOP(h.hoy.total)} detalle={`${h.hoy.num_ventas} ventas`} testId="cifra-ventas" />
             <Cifra
-              rotulo="Mismo día, semana pasada"
+              rotulo={rotuloComparacion}
               valor={formatoCOP(h.mismo_dia_semana_anterior.total)}
               detalle={
                 variacion == null ? (

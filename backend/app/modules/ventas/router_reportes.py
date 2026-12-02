@@ -79,6 +79,9 @@ class HoyOut(BaseModel):
     fecha: date
     hoy: TotalesDiaOut
     mismo_dia_semana_anterior: TotalesDiaOut
+    # True si «hoy» está en curso: el día anterior se cortó a la misma hora (`corte_at`); si no, día completo vs día completo.
+    comparacion_parcial: bool
+    corte_at: datetime | None
     variacion_pct: Decimal | None
     por_medio_pago: list[MedioOut]
     por_vendedor: list[VendedorOut]
